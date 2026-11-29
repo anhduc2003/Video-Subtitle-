@@ -1,6 +1,10 @@
 package dev.videosub.vi.ui
 
 import androidx.compose.runtime.Composable
+import dev.videosub.vi.ocr.OcrModelManager
+import dev.videosub.vi.ocr.OcrModelPolicy
+import dev.videosub.vi.ocr.OcrModelPromptHost
+import dev.videosub.vi.ocr.OcrModelState
 import dev.videosub.vi.ui.model.BandState
 import dev.videosub.vi.ui.model.Choice
 import dev.videosub.vi.ui.model.CrashNotice
@@ -19,6 +23,7 @@ import dev.videosub.vi.ui.screens.ProcessScreen
 import dev.videosub.vi.ui.screens.ResultScreen
 import dev.videosub.vi.ui.screens.ReviewScreen
 import dev.videosub.vi.ui.screens.ReviewSheet
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * The states the screenshots and the layout audit share. The copy here is what a person sees — the
@@ -163,6 +168,12 @@ fun all(): List<Fixture> = listOf(
             showLog = true,
         )
     },
+    Fixture("ocr-model-prompt", overlaysContent = true) {
+        OcrModelPromptHost(promptOfferManager)
+    },
+    Fixture("ocr-model-downloading", overlaysContent = true) {
+        OcrModelPromptHost(promptDownloadManager)
+    },
     Fixture("permission") {
         FailureScreen(
             data = FailureData(
@@ -175,6 +186,33 @@ fun all(): List<Fixture> = listOf(
         )
     },
 )
+
+private const val PROMPT_BYTES = 21_234_383L
+
+/** Held at file scope so a recomposition keeps the same flow instead of restarting the collection. */
+private val promptOfferManager = PromptPreviewManager(OcrModelState.Available(PROMPT_BYTES))
+
+private val promptDownloadManager = PromptPreviewManager(
+    OcrModelState.Downloading(downloaded = 8_400_000L, total = PROMPT_BYTES),
+    remainingBytes = PROMPT_BYTES - 8_400_000L,
+)
+
+/** A manager frozen in one state, so the prompt's screenshots are a still frame of that state. */
+private class PromptPreviewManager(
+    state: OcrModelState,
+    override val remainingBytes: Long = PROMPT_BYTES,
+) : OcrModelManager {
+    override val state = MutableStateFlow(state)
+    override val deferred = MutableStateFlow(false)
+    override val policy = OcrModelPolicy.AUTO
+    override val requiredBytes = PROMPT_BYTES
+    override fun startInstall() = Unit
+    override fun cancel() = Unit
+    override fun defer() = Unit
+    override fun discardPartial() = Unit
+    override fun uninstall() = Unit
+    override fun setPolicy(policy: OcrModelPolicy) = Unit
+}
 
 private fun reviewData() = ReviewData(
     videoName = "Đêm ở Sài Gòn.mp4",

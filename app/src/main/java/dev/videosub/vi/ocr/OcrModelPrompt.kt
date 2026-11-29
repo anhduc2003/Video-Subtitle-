@@ -1,32 +1,42 @@
 package dev.videosub.vi.ocr
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.videosub.vi.R
+import dev.videosub.vi.ui.components.BottomSheet
+import dev.videosub.vi.ui.components.PrimaryButton
+import dev.videosub.vi.ui.components.QuietButton
+import dev.videosub.vi.ui.theme.LocalAppColors
+import dev.videosub.vi.ui.theme.VShape
+import dev.videosub.vi.ui.theme.VType
 
 /**
- * The accurate-model prompt: one dialog, one decision at a time.
+ * The accurate-model prompt: one sheet, one decision at a time.
  *
  * It exists so the download is never a job the person discovers later. The size is on screen before
  * anything is fetched, the transfer can be stopped while it runs, a failure says what happened and
- * that the bundled tier still reads, and the offer can be deferred to the next launch. The copy lives
- * here rather than in `res/values` because the UI package owns those files; it can move there without
- * changing this logic.
+ * that the bundled tier still reads, and the offer can be deferred to the next launch. It is drawn in
+ * the app's own layer rather than as a platform dialog, so it keeps the app's corners, scrim and
+ * type, and it renders in a screenshot test. The words live in `res/values*`, the flow lives here.
  */
 @Composable
 fun OcrModelPromptHost(manager: OcrModelManager, modifier: Modifier = Modifier) {
@@ -42,77 +52,72 @@ fun OcrModelPromptHost(manager: OcrModelManager, modifier: Modifier = Modifier) 
     }
     if (!visible) return
 
-    // Read once: the delegated `state` cannot be smart-cast inside the button lambdas below.
+    // Read once: the delegated `state` cannot be smart-cast inside the lambdas below.
     val current = state
     val dismiss = {
         asked = false
         manager.defer()
     }
+    // A running transfer is stopped with its own button, never by tapping the scrim or pressing back:
+    // a sheet that vanishes while bytes keep flowing is exactly the silent job this prompt avoids.
+    val dismissable = current !is OcrModelState.Downloading && current != OcrModelState.Verifying
 
-    AlertDialog(
-        onDismissRequest = {
-            // A running transfer is stopped with its own button, never by tapping outside: a dialog
-            // that vanishes while bytes keep flowing is exactly the silent job this prompt avoids.
-            if (state !is OcrModelState.Downloading && state != OcrModelState.Verifying) dismiss()
-        },
+    BottomSheet(
+        visible = true,
+        onDismiss = { if (dismissable) dismiss() },
+        title = stringResource(R.string.ocr_model_title),
+        subtitle = stringResource(R.string.ocr_model_subtitle),
+        showClose = dismissable,
         modifier = modifier,
-        title = { Text(OcrModelCopy.title) },
-        text = { PromptBody(state = state, remainingBytes = manager.remainingBytes) },
-        confirmButton = {
-            when (state) {
-                is OcrModelState.Available, is OcrModelState.Interrupted, OcrModelState.Cancelled -> {
-                    TextButton(onClick = {
-                        asked = true
-                        manager.startInstall()
-                    }) {
-                        Text(OcrModelCopy.downloadLabel(manager.remainingBytes, manager.requiredBytes))
-                    }
-                }
-                is OcrModelState.Failed -> {
-                    if (current is OcrModelState.Failed && current.retryable) {
-                        TextButton(onClick = {
-                            asked = true
-                            manager.startInstall()
-                        }) {
-                            Text(OcrModelCopy.downloadLabel(manager.remainingBytes, manager.requiredBytes))
-                        }
-                    } else {
-                        TextButton(onClick = dismiss) { Text(OcrModelCopy.close) }
-                    }
-                }
-                OcrModelState.Installed -> TextButton(onClick = dismiss) { Text(OcrModelCopy.close) }
-                is OcrModelState.Downloading -> TextButton(onClick = { manager.cancel() }) {
-                    Text(OcrModelCopy.cancel)
-                }
-                OcrModelState.Verifying -> Unit
-                OcrModelState.Unsupported -> Unit
-            }
-        },
-        dismissButton = {
-            when (state) {
-                is OcrModelState.Available, is OcrModelState.Interrupted, OcrModelState.Cancelled,
-                is OcrModelState.Failed, is OcrModelState.Downloading,
-                -> TextButton(onClick = dismiss) { Text(OcrModelCopy.later) }
-                OcrModelState.Installed, OcrModelState.Verifying, OcrModelState.Unsupported -> Unit
-            }
-        },
-    )
+    ) {
+        PromptBody(state = current, remainingBytes = manager.remainingBytes)
+        Spacer(Modifier.height(20.dp))
+        PromptActions(
+            state = current,
+            remainingBytes = manager.remainingBytes,
+            requiredBytes = manager.requiredBytes,
+            onStart = {
+                asked = true
+                manager.startInstall()
+            },
+            onCancel = { manager.cancel() },
+            onDismiss = dismiss,
+        )
+    }
 }
 
 @Composable
 private fun PromptBody(state: OcrModelState, remainingBytes: Long) {
+    val colors = LocalAppColors.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (state) {
-            is OcrModelState.Available -> Text(
-                OcrModelCopy.offer(formatModelBytes(remainingBytes)),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            is OcrModelState.Available -> {
+                Text(
+                    text = stringResource(R.string.ocr_model_offer, formatModelBytes(remainingBytes)),
+                    style = VType.body,
+                    color = colors.textSecondary,
+                )
+                Text(
+                    text = stringResource(R.string.ocr_model_offline_note),
+                    style = VType.caption,
+                    color = colors.textMuted,
+                )
+            }
             is OcrModelState.Interrupted -> {
                 Text(
-                    OcrModelCopy.resume(formatModelBytes(state.kept), formatModelBytes(state.remaining)),
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = stringResource(
+                        R.string.ocr_model_resume,
+                        formatModelBytes(state.kept),
+                        formatModelBytes(state.remaining),
+                    ),
+                    style = VType.body,
+                    color = colors.textSecondary,
                 )
-                Text(OcrModelCopy.bundledFallback, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    text = stringResource(R.string.ocr_model_bundled_fallback),
+                    style = VType.caption,
+                    color = colors.textMuted,
+                )
             }
             is OcrModelState.Downloading -> {
                 val fraction = if (state.total > 0) {
@@ -120,86 +125,155 @@ private fun PromptBody(state: OcrModelState, remainingBytes: Long) {
                 } else {
                     0f
                 }
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                DownloadBar(fraction = fraction)
                 Text(
-                    OcrModelCopy.progress(
+                    text = stringResource(
+                        R.string.ocr_model_progress,
                         formatModelBytes(state.downloaded),
                         formatModelBytes(state.total),
                         (fraction * 100).toInt(),
                     ),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = VType.caption,
+                    color = colors.textMuted,
                 )
             }
             OcrModelState.Verifying -> Text(
-                OcrModelCopy.verifying,
-                style = MaterialTheme.typography.bodyMedium,
+                text = stringResource(R.string.ocr_model_verifying),
+                style = VType.body,
+                color = colors.textSecondary,
             )
             OcrModelState.Installed -> Text(
-                OcrModelCopy.installed,
-                style = MaterialTheme.typography.bodyMedium,
+                text = stringResource(R.string.ocr_model_installed),
+                style = VType.body,
+                color = colors.textSecondary,
             )
             is OcrModelState.Failed -> {
                 Text(
-                    OcrModelCopy.failed(state.message),
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Start,
+                    text = stringResource(R.string.ocr_model_failed, state.message),
+                    style = VType.body,
+                    color = colors.textSecondary,
                 )
                 Text(
-                    if (state.retryable) OcrModelCopy.bundledFallback else OcrModelCopy.notRetryable,
-                    style = MaterialTheme.typography.bodySmall,
+                    text = stringResource(
+                        if (state.retryable) {
+                            R.string.ocr_model_bundled_fallback
+                        } else {
+                            R.string.ocr_model_not_retryable
+                        },
+                    ),
+                    style = VType.caption,
+                    color = colors.textMuted,
                 )
             }
             OcrModelState.Cancelled -> {
-                Text(OcrModelCopy.cancelled, style = MaterialTheme.typography.bodyMedium)
-                Text(OcrModelCopy.bundledFallback, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    text = stringResource(R.string.cancel_notice),
+                    style = VType.body,
+                    color = colors.textSecondary,
+                )
+                Text(
+                    text = stringResource(R.string.ocr_model_bundled_fallback),
+                    style = VType.caption,
+                    color = colors.textMuted,
+                )
             }
             OcrModelState.Unsupported -> Unit
         }
     }
 }
 
-/** One place for the words, so a screen redesign moves them to resources without touching the flow. */
-object OcrModelCopy {
-
-    const val title = "Mô hình nhận dạng chính xác"
-
-    fun offer(size: String) =
-        "Bản đầy đủ của PP-OCRv6 đọc chữ tốt hơn bản có sẵn (2,50 % so với 3,89 % lỗi ký tự trên " +
-            "bộ mẫu của ứng dụng). Cần tải thêm $size. Không tải thì video vẫn được xử lý bằng mô " +
-            "hình có sẵn, không cần mạng."
-
-    fun resume(kept: String, remaining: String) =
-        "Lần tải trước dừng giữa chừng. $kept đã có trên máy, chỉ cần tải thêm $remaining."
-
-    fun progress(downloaded: String, total: String, percent: Int) =
-        "Đang tải $downloaded / $total ($percent %). Có thể huỷ bất cứ lúc nào."
-
-    const val verifying = "Đang kiểm tra kích thước và mã băm của mô hình…"
-
-    const val installed = "Đã cài mô hình chính xác. Lần đọc tiếp theo dùng PP-OCRv6 small."
-
-    fun failed(message: String) = "Tải không thành công: $message"
-
-    const val bundledFallback = "Video vẫn được xử lý bằng mô hình có sẵn."
-
-    const val notRetryable = "Lỗi này sẽ lặp lại nếu tải lại, nên ứng dụng không thử nữa."
-
-    const val cancelled = "Đã huỷ tải."
-
-    /** "Tải 21,2 MB" the first time, "Tải tiếp 8,4 MB" after a stopped attempt kept bytes. */
-    fun downloadLabel(remaining: Long, required: Long): String {
-        val size = formatModelBytes(remaining)
-        return if (remaining < required) "Tải tiếp $size" else "Tải $size"
+/** The actions for the current state: one primary when there is something to do, one quiet way out. */
+@Composable
+private fun ColumnScope.PromptActions(
+    state: OcrModelState,
+    remainingBytes: Long,
+    requiredBytes: Long,
+    onStart: () -> Unit,
+    onCancel: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    when (state) {
+        is OcrModelState.Available, is OcrModelState.Interrupted, OcrModelState.Cancelled -> {
+            DownloadOffer(remainingBytes, requiredBytes, onStart, onDismiss)
+        }
+        is OcrModelState.Failed -> {
+            if (state.retryable) {
+                DownloadOffer(remainingBytes, requiredBytes, onStart, onDismiss)
+            } else {
+                CloseAction(onDismiss)
+            }
+        }
+        OcrModelState.Installed -> CloseAction(onDismiss)
+        is OcrModelState.Downloading -> QuietButton(
+            text = stringResource(R.string.cancel),
+            onClick = onCancel,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
+        OcrModelState.Verifying, OcrModelState.Unsupported -> Unit
     }
+}
 
-    const val later = "Để sau"
+@Composable
+private fun ColumnScope.DownloadOffer(
+    remainingBytes: Long,
+    requiredBytes: Long,
+    onStart: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    PrimaryButton(
+        text = downloadLabel(remainingBytes, requiredBytes),
+        onClick = onStart,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(4.dp))
+    QuietButton(
+        text = stringResource(R.string.ocr_model_later),
+        onClick = onDismiss,
+        modifier = Modifier.align(Alignment.CenterHorizontally),
+    )
+}
 
-    const val cancel = "Huỷ"
+@Composable
+private fun ColumnScope.CloseAction(onDismiss: () -> Unit) {
+    QuietButton(
+        text = stringResource(R.string.close),
+        onClick = onDismiss,
+        modifier = Modifier.align(Alignment.CenterHorizontally),
+    )
+}
 
-    const val close = "Đóng"
+/** A thin bar in the app's own layer: the accent gradient on the quiet track. */
+@Composable
+private fun DownloadBar(fraction: Float) {
+    val colors = LocalAppColors.current
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(VShape.pill)
+            .background(colors.hairlineStrong),
+    ) {
+        if (fraction > 0f) {
+            Box(
+                Modifier
+                    .fillMaxWidth(fraction)
+                    .fillMaxHeight()
+                    .clip(VShape.pill)
+                    .background(colors.accentBrush),
+            )
+        }
+    }
+}
+
+/** "Tải 21,2 MB" the first time, "Tải tiếp 8,4 MB" after a stopped attempt kept bytes. */
+@Composable
+private fun downloadLabel(remainingBytes: Long, requiredBytes: Long): String {
+    val size = formatModelBytes(remainingBytes)
+    return if (remainingBytes < requiredBytes) {
+        stringResource(R.string.ocr_model_download_resume, size)
+    } else {
+        stringResource(R.string.ocr_model_download, size)
+    }
 }
 
 /**

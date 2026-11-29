@@ -158,4 +158,20 @@
     <string name="srt_saved">Subtitle file saved</string>
     <string name="srt_failed">Could not save the subtitle file</string>
     <string name="close">Close</string>
+
+    <!-- OCR model download -->
+    <string name="ocr_model_title">Accurate model</string>
+    <string name="ocr_model_subtitle">The full PP-OCRv6 model</string>
+    <string name="ocr_model_offer">Reads text better than the bundled tier: 2.50 %% vs 3.89 %% character error rate on the app\'s sample set. Needs an extra %1$s.</string>
+    <string name="ocr_model_offline_note">Without it, videos are still processed by the bundled model, no network needed.</string>
+    <string name="ocr_model_resume">The last download stopped partway. %1$s is already on the device; only %2$s more is needed.</string>
+    <string name="ocr_model_progress">Downloading %1$s / %2$s (%3$d%%). You can stop at any time.</string>
+    <string name="ocr_model_verifying">Checking the model\'s size and hash…</string>
+    <string name="ocr_model_installed">The accurate model is installed. The next read uses PP-OCRv6 small.</string>
+    <string name="ocr_model_failed">Download failed: %1$s</string>
+    <string name="ocr_model_bundled_fallback">Videos are still processed by the bundled model.</string>
+    <string name="ocr_model_not_retryable">This error will repeat on retry, so the app won\'t try again.</string>
+    <string name="ocr_model_download">Download %1$s</string>
+    <string name="ocr_model_download_resume">Resume %1$s</string>
+    <string name="ocr_model_later">Later</string>
 </resources>

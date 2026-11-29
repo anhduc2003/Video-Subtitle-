@@ -55,6 +55,7 @@ fun BottomSheet(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    showClose: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalAppColors.current
@@ -84,7 +85,13 @@ fun BottomSheet(
                     .border(1.dp, colors.hairline, VShape.sheet)
                     .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 24.dp),
             ) {
-                SheetBody(title = title, subtitle = subtitle, onDismiss = onDismiss, content = content)
+                SheetBody(
+                    title = title,
+                    subtitle = subtitle,
+                    onDismiss = onDismiss,
+                    showClose = showClose,
+                    content = content,
+                )
             }
             return@Box
         }
@@ -118,7 +125,13 @@ fun BottomSheet(
                     .border(1.dp, colors.hairline, VShape.sheet)
                     .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 24.dp),
             ) {
-                SheetBody(title = title, subtitle = subtitle, onDismiss = onDismiss, content = content)
+                SheetBody(
+                    title = title,
+                    subtitle = subtitle,
+                    onDismiss = onDismiss,
+                    showClose = showClose,
+                    content = content,
+                )
             }
         }
     }
@@ -237,6 +250,7 @@ private fun ColumnScope.SheetBody(
     title: String,
     subtitle: String?,
     onDismiss: () -> Unit,
+    showClose: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalAppColors.current
@@ -257,14 +271,16 @@ private fun ColumnScope.SheetBody(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.width(8.dp))
-        IconBubble(
-            icon = Icons.Rounded.Close,
-            contentDescription = null,
-            onClick = onDismiss,
-            filled = false,
-            size = 32.dp,
-        )
+        if (showClose) {
+            Spacer(Modifier.width(8.dp))
+            IconBubble(
+                icon = Icons.Rounded.Close,
+                contentDescription = null,
+                onClick = onDismiss,
+                filled = false,
+                size = 32.dp,
+            )
+        }
     }
     if (subtitle != null) {
         Spacer(Modifier.height(4.dp))

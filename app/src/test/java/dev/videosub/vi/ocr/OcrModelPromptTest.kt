@@ -1,10 +1,13 @@
 package dev.videosub.vi.ocr
 
 import android.app.Application
+import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import dev.videosub.vi.R
 import dev.videosub.vi.ui.theme.VideoSubViTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -16,10 +19,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The download has to be visible, sized and stoppable before it exists as a feature. These tests drive
- * the real composable through its states with a fake manager: the size is on screen before anything is
- * fetched, "later" actually hides it, a running transfer can be stopped, and a failure says the app
- * still works.
+ * The download has to be sized and stoppable before it exists as a feature. These tests drive the
+ * real composable through its states with a fake manager: the size is on screen before anything is
+ * fetched, "Để sau" actually hides it, a running transfer can be stopped, and a failure says the app
+ * still works. The copy comes from `res/values`, so the assertions read the same strings the app does.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "vi-rVN-w360dp-h800dp-480dpi", application = Application::class)
@@ -27,6 +30,10 @@ class OcrModelPromptTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    private fun string(id: Int, vararg args: Any): String = context.getString(id, *args)
 
     private class FakeManager(
         state: OcrModelState,
@@ -71,10 +78,10 @@ class OcrModelPromptTest {
         val manager = FakeManager(OcrModelState.Available(SIZE))
         host(manager)
 
-        compose.onNodeWithText(OcrModelCopy.title).assertIsDisplayed()
-        compose.onNodeWithText(OcrModelCopy.offer("21,2 MB")).assertIsDisplayed()
-        compose.onNodeWithText("Tải 21,2 MB").assertIsDisplayed()
-        compose.onNodeWithText(OcrModelCopy.later).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.ocr_model_title)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.ocr_model_offer, "21,2 MB")).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.ocr_model_download, "21,2 MB")).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.ocr_model_later)).assertIsDisplayed()
         assertEquals(0, manager.installs)
     }
 
@@ -83,19 +90,19 @@ class OcrModelPromptTest {
         val manager = FakeManager(OcrModelState.Available(SIZE))
         host(manager)
 
-        compose.onNodeWithText("Tải 21,2 MB").performClick()
+        compose.onNodeWithText(string(R.string.ocr_model_download, "21,2 MB")).performClick()
 
         assertEquals(1, manager.installs)
     }
 
     @Test
-    fun laterHidesTheOfferWithoutDownloading() {
+    fun laterHidesTheOffer() {
         val manager = FakeManager(OcrModelState.Available(SIZE))
         host(manager)
 
-        compose.onNodeWithText(OcrModelCopy.later).performClick()
+        compose.onNodeWithText(string(R.string.ocr_model_later)).performClick()
 
-        compose.onNodeWithText(OcrModelCopy.title).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.ocr_model_title)).assertDoesNotExist()
         assertEquals(1, manager.defers)
         assertEquals(0, manager.installs)
     }
@@ -108,50 +115,65 @@ class OcrModelPromptTest {
         )
         host(manager)
 
-        compose.onNodeWithText(OcrModelCopy.progress("4,0 MB", "21,2 MB", 18)).assertIsDisplayed()
-        compose.onNodeWithText(OcrModelCopy.cancel).performClick()
+        compose.onNodeWithText(string(R.string.ocr_model_progress, "4,0 MB", "21,2 MB", 18))
+            .assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.cancel)).performClick()
 
         assertEquals(1, manager.cancels)
     }
 
     @Test
-    fun anInterruptedTransferOffersOnlyTheRemainder() {
+    fun aRunningTransferCannotBeDismissedByItsCloseButton() {
+        val manager = FakeManager(
+            OcrModelState.Downloading(downloaded = 4_000_000, total = SIZE),
+            remainingBytes = SIZE - 4_000_000,
+        )
+        host(manager)
+
+        // No close affordance while bytes are moving: the transfer's own button is the only way out.
+        compose.onNodeWithText(string(R.string.ocr_model_later)).assertDoesNotExist()
+        assertEquals(0, manager.defers)
+    }
+
+    @Test
+    fun anInterruptedTransferOnlyAsksForTheRemainder() {
         val manager = FakeManager(
             OcrModelState.Interrupted(kept = 12_000_000, remaining = SIZE - 12_000_000),
             remainingBytes = SIZE - 12_000_000,
         )
         host(manager)
 
-        compose.onNodeWithText(OcrModelCopy.resume("12,0 MB", "9,2 MB")).assertIsDisplayed()
-        compose.onNodeWithText("Tải tiếp 9,2 MB").assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.ocr_model_resume, "12,0 MB", "9,2 MB"))
+            .assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.ocr_model_download_resume, "9,2 MB")).assertIsDisplayed()
     }
 
     @Test
     fun aFailureSaysTheBundledTierStillReads() {
         val manager = FakeManager(OcrModelState.Available(SIZE))
         host(manager)
-        compose.onNodeWithText("Tải 21,2 MB").performClick()
+        compose.onNodeWithText(string(R.string.ocr_model_download, "21,2 MB")).performClick()
 
         manager.state.value = OcrModelState.Failed("HTTP 503", retryable = true)
         compose.waitForIdle()
 
-        compose.onNodeWithText(OcrModelCopy.failed("HTTP 503")).assertIsDisplayed()
-        compose.onNodeWithText(OcrModelCopy.bundledFallback).assertIsDisplayed()
-        compose.onNodeWithText("Tải 21,2 MB").assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.ocr_model_failed, "HTTP 503")).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.ocr_model_bundled_fallback)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.ocr_model_download, "21,2 MB")).assertIsDisplayed()
     }
 
     @Test
     fun anInstalledModelConfirmsAndCloses() {
         val manager = FakeManager(OcrModelState.Available(SIZE))
         host(manager)
-        compose.onNodeWithText("Tải 21,2 MB").performClick()
+        compose.onNodeWithText(string(R.string.ocr_model_download, "21,2 MB")).performClick()
 
         manager.state.value = OcrModelState.Installed
         compose.waitForIdle()
 
-        compose.onNodeWithText(OcrModelCopy.installed).assertIsDisplayed()
-        compose.onNodeWithText(OcrModelCopy.close).performClick()
-        compose.onNodeWithText(OcrModelCopy.title).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.ocr_model_installed)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.close)).performClick()
+        compose.onNodeWithText(string(R.string.ocr_model_title)).assertDoesNotExist()
     }
 
     @Test
@@ -159,7 +181,7 @@ class OcrModelPromptTest {
         val manager = FakeManager(OcrModelState.Unsupported)
         host(manager)
 
-        compose.onNodeWithText(OcrModelCopy.title).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.ocr_model_title)).assertDoesNotExist()
     }
 
     @Test
