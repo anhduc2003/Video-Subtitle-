@@ -12,5 +12,5 @@ object OcrLibrary {
         context: Context,
         mlKit: MlKitOcrEngine,
         onNote: (String) -> Unit,
-    ): OcrInstallation = OcrInstallation(engine = mlKit, ab = null)
+    ): OcrInstallation = OcrInstallation(engine = mlKit, ab = null, models = NoOcrModels)
 }
