@@ -81,7 +81,7 @@ fun main(args: Array<String>) {
     ImageOps.writeNormalizedChw(resized, input, detW, detH)
     println("image=${rgb.width}x${rgb.height} detInput=${detW}x$detH")
 
-    val session = OrtInference.factory(0).create(source.open(models.detFile))
+    val session = OrtInference.factory(0).create(source.open(models.bundled.detFile))
     val out = session.run(input, intArrayOf(1, 3, detH, detW))
     val mapH = out.dims[out.dims.size - 2]
     val mapW = out.dims[out.dims.size - 1]

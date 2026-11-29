@@ -30,8 +30,10 @@ kotlin {
 }
 
 // The bundled model set travels with this module's resources so the benchmark runs straight from
-// the classpath; the Android module packages the same directory as assets.
+// the classpath; the Android module packages the same directory as assets. models-extra holds the
+// weights that are benchmark-only and must never reach an APK.
 sourceSets["main"].resources.srcDir("../models")
+sourceSets["main"].resources.srcDir("../models-extra")
 
 application {
     mainClass = "dev.videosub.ocr.bench.BenchCliKt"

@@ -55,13 +55,19 @@ fun main(args: Array<String>) {
     val limit = opts["limit"]?.toInt() ?: 0
     val entries = manifest.getValue("crops").jsonArray.map { it.jsonObject }.let { if (limit > 0) it.take(limit) else it }
     val engine = opts["engine"] ?: "tiny"
-    val models = if (engine == "small") EngineModels.v6Small else EngineModels.v6Tiny
+    val models = when (engine) {
+        "small" -> EngineModels.v6Small
+        "hybrid" -> EngineModels.v6Hybrid
+        else -> EngineModels.v6Tiny
+    }
     val modelDir = opts["models"]
     val source: ModelSource = if (modelDir != null) DirectoryModelSource(File(modelDir)) else ClasspathModelSource()
-    for (spec in models.scripts.values) {
-        require(source.exists(spec.modelFile)) { "missing ${spec.modelFile} in ${modelDir ?: "classpath"}" }
+    val requiredFiles = models.tiers
+        .flatMap { tier -> listOf(tier.detFile) + tier.rec.values.flatMap { listOfNotNull(it.modelFile, it.dictFile) } }
+        .distinct()
+    for (file in requiredFiles) {
+        require(source.exists(file)) { "missing $file in ${modelDir ?: "classpath"}" }
     }
-    require(source.exists(models.detFile)) { "missing ${models.detFile}" }
 
     val scale = opts["scale"]?.toFloat() ?: 1f
     val script = when (opts["script"] ?: "ch") {
@@ -226,7 +232,7 @@ private fun printUsage() {
 
           --manifest <file.json>   corpus manifest (required)
           --crops <dir>            crop directory (default: the manifest's directory)
-          --engine tiny|small      model set (default tiny)
+          --engine tiny|hybrid|small  model set (default tiny)
           --models <dir>           model directory; default is the classpath
           --script ch|latin|japan|korean
           --scale <float>          upscale crops before recognition (default 1.0)

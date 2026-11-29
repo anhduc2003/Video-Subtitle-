@@ -24,24 +24,67 @@ interface OcrEngine {
 sealed interface OcrEngineState {
     data object Idle : OcrEngineState
     data object Loading : OcrEngineState
-    data class Ready(val engineId: String, val coldStartMs: Long) : OcrEngineState
+
+    /**
+     * [modelId] names the tier that answers now, e.g. `v6-bundled:PP-OCRv6_rec_tiny.onnx` or
+     * `v6-accurate:PP-OCRv6_rec_small.onnx`. Show it or log it: an engine that silently changes
+     * underneath the app is a bug that looks like success.
+     */
+    data class Ready(val engineId: String, val coldStartMs: Long, val modelId: String) : OcrEngineState
     data class Failed(val message: String) : OcrEngineState
+}
+
+/**
+ * The stored preference that moves the default without a rebuild.
+ *
+ * `AUTO` uses the accurate model when it is installed and the bundled one otherwise; `FAST` pins the
+ * bundled engine, which is the lever for "his device numbers say the accurate model is too slow".
+ * Backed by SharedPreferences, so a debug screen (or `adb shell run-as … `) can flip it and the next
+ * engine start honours it.
+ */
+class OcrSettings(context: Context) {
+
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("ocr", Context.MODE_PRIVATE)
+
+    var policy: ModelPolicy
+        get() = prefs.getString(KEY_POLICY, null)
+            ?.let { runCatching { ModelPolicy.valueOf(it) }.getOrNull() }
+            ?: ModelPolicy.AUTO
+        set(value) {
+            prefs.edit().putString(KEY_POLICY, value.name).apply()
+        }
+
+    /** True when an accurate model is on disk, for a settings screen or a one-off prompt. */
+    fun accurateModelInstalled(): Boolean =
+        File(appContext.filesDir, "ocr-models/PP-OCRv6_rec_small.onnx").isFile
+
+    companion object {
+        const val KEY_POLICY = "ocr.model_policy"
+    }
 }
 
 /** Reads model bytes out of `assets/`. Models are packaged at the assets root, not in a subfolder. */
 class AssetModelSource(private val assets: android.content.res.AssetManager) : ModelSource {
     override fun open(name: String): ByteArray = assets.open(name).use { it.readBytes() }
+    override fun exists(name: String): Boolean = try {
+        assets.open(name).close()
+        true
+    } catch (_: java.io.IOException) {
+        false
+    }
 }
 
 /** Reads model bytes out of the private files directory, for models downloaded after install. */
 class FileModelSource(private val dir: File) : ModelSource {
     override fun open(name: String): ByteArray = File(dir, name).readBytes()
-    fun existsOnDisk(name: String): Boolean = File(dir, name).isFile
+    override fun exists(name: String): Boolean = File(dir, name).isFile
 }
 
 /**
- * Chains two sources: a downloaded model wins over the bundled one, so a per-script download (Korean)
- * can be dropped into `filesDir/ocr-models` and picked up with no code change.
+ * Chains two sources: a downloaded model wins over the bundled one, so a per-script download (the
+ * accurate Chinese recogniser) is picked up with no code change once [ModelInstaller] has put it in
+ * place.
  */
 class OverlayModelSource(private val primary: ModelSource, private val fallback: ModelSource) : ModelSource {
     override fun open(name: String): ByteArray =
@@ -50,18 +93,20 @@ class OverlayModelSource(private val primary: ModelSource, private val fallback:
         } catch (_: Exception) {
             fallback.open(name)
         }
+
+    override fun exists(name: String): Boolean = primary.exists(name) || fallback.exists(name)
 }
 
 /**
  * PP-OCR through ONNX Runtime, as an [OcrEngine].
  *
- * Build one on a worker thread — [create] is a suspend function that loads the detector and the
- * requested script's recogniser before returning, publishing [state] while it works:
+ * Build one on a worker thread — [create] is a suspend function that resolves the best installed
+ * tier, loads it, and publishes [state] while it works:
  *
  * ```
- * val engine = PpOcrEngine.create(context, Script.CHINESE)   // Loading -> Ready
- * …engine.state.collect { … }                                // show "preparing OCR"
- * val result = engine.recognize(crop, Script.CHINESE)
+ * val engine = PpOcrEngine.create(context, Script.CHINESE)   // Loading -> Ready(modelId)
+ * engine.state.collect { … }                                 // show which model answers
+ * val result = engine.recognize(crop, Script.CHINESE)        // result.modelId says it per crop
  * ```
  */
 class PpOcrEngine private constructor(
@@ -75,10 +120,30 @@ class PpOcrEngine private constructor(
 
     private val loaded = HashSet<Script>()
 
+    /** Which detector and recogniser answered for [script], e.g. `v6-bundled:PP-OCRv6_rec_tiny.onnx`. */
+    fun activeModel(script: Script = Script.CHINESE): String = pp.activeModelId(script)
+
+    val policy: ModelPolicy get() = pp.policy
+
     /** Load another script's recogniser, e.g. when the user switches the subtitle language. */
     suspend fun preload(script: Script) = withContext(dispatcher) {
         pp.preload(script)
         synchronized(loaded) { loaded.add(script) }
+    }
+
+    /**
+     * Call after [ModelInstaller] installs or removes a model: re-resolves the tier and loads it if
+     * it changed, so an install takes effect without recreating the engine.
+     */
+    suspend fun reload(script: Script = Script.CHINESE) = withContext(dispatcher) {
+        val before = pp.activeModelId(script)
+        pp.reload(script)
+        val after = pp.activeModelId(script)
+        if (after != before && after != "none") {
+            pp.preload(script)
+            synchronized(loaded) { loaded.add(script) }
+        }
+        _state.value = OcrEngineState.Ready(id, (state.value as? OcrEngineState.Ready)?.coldStartMs ?: 0L, after)
     }
 
     fun isLoaded(script: Script): Boolean = synchronized(loaded) { script in loaded }
@@ -97,12 +162,16 @@ class PpOcrEngine private constructor(
     companion object {
         /**
          * Load the engine. Suspends; runs on [dispatcher]. The returned engine reports
-         * [OcrEngineState.Ready] with how long the model load took.
+         * [OcrEngineState.Ready] with how long the model load took and which model answers.
+         *
+         * [policy] defaults to the stored [OcrSettings.policy], so moving the default between the
+         * bundled and accurate models is a preference change, not a rebuild.
          */
         suspend fun create(
             context: Context,
             script: Script = Script.CHINESE,
-            models: EngineModels = EngineModels.v6Tiny,
+            models: EngineModels = EngineModels.v6BundledWithAccurateUpgrade,
+            policy: ModelPolicy = OcrSettings(context).policy,
             config: OcrConfig = OcrConfig(),
             detConfig: DetConfig = DetConfig(),
             recConfig: RecConfig = RecConfig(),
@@ -112,19 +181,16 @@ class PpOcrEngine private constructor(
             val downloaded = FileModelSource(File(context.filesDir, "ocr-models").apply { mkdirs() })
             val source = OverlayModelSource(downloaded, AssetModelSource(context.assets))
             val started = System.nanoTime()
-            val pp = PpOcr(source, models, dev.videosub.ocr.ort.OrtInference.factory(intraOpThreads), config, detConfig, recConfig)
+            val pp = PpOcr(source, models, dev.videosub.ocr.ort.OrtInference.factory(intraOpThreads), config, detConfig, recConfig, policy)
             pp.preload(script)
             val engine = PpOcrEngine(engineId(models), pp, dispatcher)
             val elapsed = (System.nanoTime() - started) / 1_000_000
             synchronized(engine.loaded) { engine.loaded.add(script) }
-            engine._state.value = OcrEngineState.Ready(engine.id, elapsed)
+            engine._state.value = OcrEngineState.Ready(engine.id, elapsed, pp.activeModelId(script))
             engine
         }
 
-        private fun engineId(models: EngineModels): String = when (models) {
-            EngineModels.v6Tiny -> "pp-ocr-v6-tiny"
-            EngineModels.v6Small -> "pp-ocr-v6-small"
-            else -> "pp-ocr-" + models.detFile.removeSuffix(".onnx").lowercase()
-        }
+        private fun engineId(models: EngineModels): String =
+            "pp-ocr-" + models.tiers.joinToString("+") { it.id }
     }
 }
