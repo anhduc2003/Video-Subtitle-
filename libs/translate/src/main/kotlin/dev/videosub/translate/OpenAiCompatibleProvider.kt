@@ -33,7 +33,7 @@ class OpenAiCompatibleProvider(
     val apiKey: String?,
     val http: HttpClient = HttpClient.newHttpClient(),
     val requestTimeout: Duration = Duration.ofSeconds(90),
-) : TranslationProvider, ModelIdentifiedProvider {
+) : TranslationProvider, ModelIdentifiedProvider, TextCompletion {
 
     override val id: String get() = "openai-compatible"
 
@@ -81,16 +81,30 @@ class OpenAiCompatibleProvider(
         return TranslationResult(translations, id, failed)
     }
 
+    /**
+     * One free-form completion, for the context pass in front of a translation run.
+     *
+     * It is here rather than in a second class because the endpoint, the key, the timeout and the error
+     * mapping are the same request; only the two messages and the token budget differ. Temperature stays
+     * low: the casting sheet is read by another model, not by a person, and a creative answer there costs
+     * quality on every later batch.
+     */
+    override suspend fun complete(systemPrompt: String, userMessage: String, maxTokens: Int): String =
+        post(systemPrompt, userMessage, maxTokens)
+
     /** One HTTP round trip. Returns the raw assistant message content. */
-    private suspend fun complete(request: TranslationRequest, strict: Boolean): String {
+    private suspend fun complete(request: TranslationRequest, strict: Boolean): String =
+        post(SUBTITLE_SYSTEM_PROMPT, buildSubtitleUserPrompt(request, strict), subtitleMaxTokens(request))
+
+    private suspend fun post(systemPrompt: String, userMessage: String, maxTokens: Int): String {
         val payload = Json.obj(
             "model" to model,
             "messages" to listOf(
-                mapOf("role" to "system", "content" to SUBTITLE_SYSTEM_PROMPT),
-                mapOf("role" to "user", "content" to buildSubtitleUserPrompt(request, strict)),
+                mapOf("role" to "system", "content" to systemPrompt),
+                mapOf("role" to "user", "content" to userMessage),
             ),
             "temperature" to TEMPERATURE,
-            "max_tokens" to subtitleMaxTokens(request),
+            "max_tokens" to maxTokens,
             "stream" to false,
         )
         val builder = HttpRequest.newBuilder(URI.create(endpoint))
@@ -101,7 +115,7 @@ class OpenAiCompatibleProvider(
         apiKey?.takeIf { it.isNotBlank() }?.let { builder.header("Authorization", "Bearer $it") }
 
         if (LOG.isLoggable(Level.FINE)) {
-            LOG.fine("POST $endpoint model=$model lines=${request.lines.size} strict=$strict")
+            LOG.fine("POST $endpoint model=$model maxTokens=$maxTokens")
             LOG.fine("request body: $payload")
         }
 
