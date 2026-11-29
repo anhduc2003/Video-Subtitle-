@@ -35,7 +35,7 @@ only in which runtime artifact they link.
 ./gradlew -p libs/ocr :test :jvm:test          # 28 core + 6 end-to-end, no Android SDK needed
 ./gradlew -p libs/ocr test                     # adds :android, needs ANDROID_HOME like the app
 ./gradlew -p libs/ocr :android:testDebugUnitTest   # 6 resume/verification tests on the JVM
-./gradlew -p libs/ocr :android:assembleRelease [-PocrRuntime=mobile]
+./gradlew -p libs/ocr :android:assembleRelease [-PocrRuntime=full]
 ```
 
 ## API
@@ -103,8 +103,8 @@ Notes that will save a debugging session:
 - `:android` needs `ANDROID_HOME` (or `local.properties`) like the app itself; its `compileSdk`
   is 35.
 - Adding `libs/ocr` to the app increases the APK by the amounts in [Models and packaging](#models-and-packaging) — read that
-  section before turning it on in a release build. `-PocrRuntime=mobile` is the switch that fits
-  the budget; the default is the runtime the benchmark was measured on.
+  section before turning it on in a release build. the default runtime already fits the budget;
+  `-PocrRuntime=full` is the one that does not.
 - The engine and ML Kit can coexist: wrap the existing ML Kit path in `OcrEngine` and hand both to
   `OcrAbRunner` to get per-engine mean/p50/p95 from one pass over a real video.
 
@@ -134,13 +134,14 @@ arm64-v8a + armeabi-v7a, `assembleRelease`, no minification.
 
 | build | APK | delta |
 |---|---|---|
-| baseline, no OCR | 0.62 MB | — |
-| + this library, `onnxruntime-mobile:1.18.0` | **20.18 MB** | **+20.5 MB** |
-| + this library, `onnxruntime-android:1.32.0` | 72.17 MB | +71.6 MB |
+| baseline, no OCR | 0.65 MB (0.62 MiB) | — |
+| + this library, default (`onnxruntime-mobile:1.18.0`) | **21.2 MB (20.2 MiB)** | **+20.5 MB (+19.6 MiB)** |
+| + this library, `-PocrRuntime=full` | 75.7 MB (72.2 MiB) | +75.0 MB (+71.6 MiB) |
 
-So the shipped configuration is **20.5 MB of APK for both ABIs, inside the 25 MB budget**, of which
-14.45 MB is models and 6.4 MB is the runtime. `-PocrRuntime=full` exists for comparison, and for the
-case where a custom minimal ONNX Runtime build is preferred later.
+So the shipped configuration costs **+20.5 MB / 19.6 MiB for both ABIs — inside the 25 MB budget
+whichever way it is read** — of which 14.45 MB is models and 6.4 MB is the runtime. `mobile` is the
+default precisely so that nobody ships 66 MB by forgetting a flag; `-PocrRuntime=full` remains for a
+size-is-no-object build or for comparing kernels.
 
 `models/` holds only what ships. `models-extra/` holds benchmark-only weights: `det_tiny` (1.83 MB,
 committed so the "tiny" numbers stay reproducible) and `rec_small`, which is gitignored and fetched:

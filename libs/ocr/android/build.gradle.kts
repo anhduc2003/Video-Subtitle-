@@ -28,20 +28,20 @@ kotlin {
 }
 
 /**
- * Which ONNX Runtime to link against, because the two differ by 50 MB of APK:
+ * Which ONNX Runtime to link against, because the two differ by 66 MB of APK:
  *
- *  - `full`   (default) onnxruntime-android 1.32.0, libonnxruntime.so 34.6 MB per arm64 ABI.
- *             Everything works; the library adds ~41 MB to a single-ABI APK and ~65 MB to the
- *             app's current arm64 + arm32 build.
- *  - `mobile` onnxruntime-mobile 1.18.0, 3.6 MB per ABI, a reduced-operator build whose last
- *             release was 1.18.0. Every one of the 28 operators the PP-OCRv6 models use is named
- *             in its binary, but that is evidence, not proof: it has to be smoke-tested on a
- *             device before it ships.
+ *  - `mobile` (default) onnxruntime-mobile 1.18.0, 3.6 MB per ABI. Measured: the whole library adds
+ *            20.5 MB to a two-ABI APK. Every one of the 28 operators the PP-OCRv6 models use is named
+ *            in its binary, but that is evidence, not proof: it still has to be smoke-tested on a
+ *            device, which is why the engine must fall back to ML Kit rather than crash.
+ *  - `full`   onnxruntime-android 1.32.0, libonnxruntime.so 34.6 MB arm64 + 24.6 MB arm32. Measured:
+ *            +71.6 MB, three times the budget. Opt in only for a size-is-no-object build or to
+ *            compare kernels.
  *
- * Build with `-PocrRuntime=mobile` to measure it; the default stays on the build the benchmark in
- * the README was measured against.
+ * `mobile` is the default because the alternative is an app that quietly gains 66 MB when nobody
+ * remembers a `-P` flag.
  */
-val ocrRuntime: String = (findProperty("ocrRuntime") as String?) ?: "full"
+val ocrRuntime: String = (findProperty("ocrRuntime") as String?) ?: "mobile"
 
 dependencies {
     api(project(":"))
