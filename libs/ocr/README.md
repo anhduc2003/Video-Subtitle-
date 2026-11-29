@@ -19,7 +19,11 @@ libs/ocr/
 │   ├── Geometry.kt       convex hull, min-area rect, polygon mean, outward offset
 │   ├── TextDetector.kt   DB detector: resize, run, threshold, components, boxes, sort
 │   ├── TextRecognizer.kt CTC decode against a dictionary, 48 px line preprocessing
-│   └── PpOcr.kt          the pipeline: lazy per-script sessions, det → crop → cls → rec
+│   ├── PpOcr.kt          the pipeline: lazy per-script sessions, det → crop → cls → rec
+│   ├── TextFingerprint.kt text-mask fingerprint, normalised distance, FrameGate
+│   ├── BlankRegion.kt    is there a glyph on screen at all
+│   ├── CropPrep.kt       width cap and background dimming before recognition
+│   └── CueMerge.kt       join the cue runs a sampler split (Ratcliff/Obershelp ratio)
 ├── ort/OrtInference.kt                  ONNX Runtime behind `Inference`; compiled by :jvm and :android
 ├── jvm/                                 ONNX Runtime for the desktop, the benchmark, the tests
 ├── android/                             `OcrEngine` over android.graphics.Bitmap, assets, A/B runner
@@ -32,7 +36,7 @@ compiles and unit-tests on a plain JVM without a native library, and the two pla
 only in which runtime artifact they link.
 
 ```bash
-./gradlew -p libs/ocr :test :jvm:test          # 28 core + 6 end-to-end, no Android SDK needed
+./gradlew -p libs/ocr :test :jvm:test          # 74 core + 11 in :jvm, no Android SDK needed
 ./gradlew -p libs/ocr test                     # adds :android, needs ANDROID_HOME like the app
 ./gradlew -p libs/ocr :android:testDebugUnitTest   # 6 resume/verification tests on the JVM
 ./gradlew -p libs/ocr :android:assembleRelease [-PocrRuntime=full]
@@ -67,6 +71,86 @@ dictionary, so three scripts share one model file. Korean needs its own recognis
 that dictionary, and no Korean model is bundled — `recognize(..., Script.KOREAN)` throws a clear
 `IllegalStateException` until one is dropped into `filesDir/ocr-models/` (the source is an overlay:
 a downloaded model wins over the bundled one).
+
+## Change detection before recognition
+
+Five utilities decide which frames and crops deserve a recognition call at all. They are pure Kotlin in
+the core module — no ONNX Runtime, no Android — and they are ported from CapCap under Apache-2.0; see
+[THIRD-PARTY.md](THIRD-PARTY.md) for the exact source functions and the licence notice.
+
+| type | question it answers |
+|---|---|
+| `TextFingerprint` | is this the same caption as the frame I just read? |
+| `FrameGate` | the stateful wrapper: `Changed`, `SameAsPrevious`, `Blank`, `ChangedWithNoText` |
+| `BlankRegion` | is there anything on screen worth reading? |
+| `CropPrep` | cap the width, and push everything that is not a glyph down to 20 % |
+| `CueMerge` | join the cue runs a frame sampler split |
+
+The fingerprint is not a hash of the pixels. It is a mask of the pixels that could be subtitle text —
+white (`v > 160`, `s < 60`) or amber-yellow (hue 15..40 on OpenCV's 0..179 scale, `s > 40`, `v > 130`)
+in HSV — and two masks are compared as *differing active pixels over the union of active pixels*. That
+normalisation is the whole trick: a caption is a few hundred active pixels in a crop of a hundred
+thousand, so dividing by the crop area would call any two captions identical, while dividing by the union
+measures how much of the ink moved. A panning background under a static caption scores 0.0; a new line
+scores 0.2–0.7.
+
+### The calls the app makes
+
+```kotlin
+// one gate per run, reused across frames
+val gate = FrameGate()   // threshold 0.10, the source project's calibrated default
+
+for (frame in sampledFrames) {
+    val crop = frame.cropTo(box)                    // RAW crop: the gate measures the picture as it is
+    when (gate.classify(crop)) {
+        FrameGate.Decision.SameAsPrevious -> emit(lastText)      // no recognition
+        FrameGate.Decision.Blank -> Unit                          // nothing on screen, no cue
+        FrameGate.Decision.ChangedWithNoText -> endCue()           // the caption left
+        FrameGate.Decision.Changed -> {
+            if (BlankRegion.isBlank(crop)) endCue()
+            else emit(engine.recognize(CropPrep.prepareForOcr(crop), Script.CHINESE))
+        }
+    }
+}
+
+// after the run
+val merged = CueMerge.merge(rawCues)   // List<OcrCue>; 500 ms gap, 0.85 similarity
+```
+
+**The tolerance is not optional here.** `FrameGate` compares with one pixel of slack by default, and on
+this video's own captions that is the difference between working and not working: a one-pixel shift of the
+crop scores 0.28–0.34 with an exact comparison — above the 0.10 threshold, so every frame would be
+re-recognised — and 0.000–0.001 with one pixel of slack. A different caption still scores 1.0. CapCap does
+not need the slack because it crops a fixed band; our pipeline crops a box that is re-measured every frame.
+`TextFingerprint.distance(a, b)` stays exact by default and takes `tolerance = 1` explicitly.
+
+Three things about the order above, all of them deliberate:
+
+- **Fingerprint and blank test on the raw crop**, dimming only on the way into the recogniser. Dimming
+  first would change the mask and make the comparison answer a different question than the one it was
+  calibrated for.
+- **`ChangedWithNoText` is not `Blank`.** Text disappearing is the end of a cue and has to be reported;
+  an empty frame while nothing was ever there is not worth a callback.
+- **The gate never invents a cue's end.** It says "no glyphs this frame"; whether that closes the cue is
+  the cue builder's decision, because a single missed frame in a dim scene must not split a line.
+
+`CropPrep.prepareForOcr` is the whole pre-recognition pass in one call: `capWidth(960)` then
+`dimBackground(0.20)`. On our 576×1024 sample neither the cap nor the resize fires (the crop is narrower
+than 960), so it costs one mask pass and one copy per recognised crop.
+
+### Measuring it on a video
+
+```bash
+ffmpeg -i sample.mp4 -vf fps=4 /tmp/frames/f%06d.jpg
+# cue windows from our own detector, on the same frames
+./gradlew -p libs/detect run --args="--dir /tmp/frames --fps 4 --out /tmp/cues.csv"
+# the gate's savings, both paths
+./gradlew -p libs/ocr :jvm:frameGate -PgateArgs="--frames /tmp/frames --fps 4 --rect 0,0.68,1,0.17 --cues /tmp/cues.csv"
+```
+
+`scan` reports a frame-driven run (how many recognitions a full video costs when unchanged frames are
+skipped); `cues` reports the per-cue path the app ships today (how many cue midpoints are
+fingerprint-identical to the one before, and how many are blank).
 
 ## Wiring it into the app
 

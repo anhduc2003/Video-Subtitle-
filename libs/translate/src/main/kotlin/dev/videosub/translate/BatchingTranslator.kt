@@ -37,6 +37,12 @@ import kotlinx.coroutines.sync.withPermit
  *   forgets; pass your own to control its size, to persist it, or to isolate runs.
  * @property maxBatchAttempts total attempts per batch, including the first one.
  * @property initialBackoff first retry delay, doubled per attempt and capped by [maxBackoff].
+ * @property sequentialContext translate batches one at a time, and tell each batch what the previous one
+ *   decided about pronouns. Sequential is slower — the wall clock becomes the sum of the batches instead of
+ *   the longest few — and it is the only mode in which an [AddressLedger] can carry anything forward,
+ *   because a batch cannot learn from an answer that has not arrived. Off by default: a caller that has not
+ *   opted into the cost should not silently pay it.
+ * @property contextBrief the casting sheet to give every batch when the request does not carry one.
  */
 class BatchingTranslator(
     val provider: TranslationProvider,
@@ -47,6 +53,8 @@ class BatchingTranslator(
     val maxBatchAttempts: Int = 3,
     val initialBackoff: Duration = Duration.ofMillis(250),
     val maxBackoff: Duration = Duration.ofSeconds(8),
+    val sequentialContext: Boolean = false,
+    val contextBrief: ContextBrief? = null,
 ) {
 
     init {
@@ -94,18 +102,50 @@ class BatchingTranslator(
 
         val failed: MutableSet<Int> = ConcurrentHashMap.newKeySet()
         if (pending.isNotEmpty()) {
+            val brief = request.contextBrief ?: contextBrief
+            val ledger = AddressLedger(brief, request.targetLanguage)
             val batches = planBatches(lines, pending, request)
-            val permits = Semaphore(maxConcurrency)
-            coroutineScope {
-                batches
-                    .map { batch ->
-                        async {
-                            permits.withPermit {
-                                runBatch(batch, request, results, failed, keyOf, done, total, onProgress)
+            if (sequentialContext) {
+                for (batch in batches) {
+                    val translated = runBatch(
+                        batch = batch,
+                        request = request,
+                        results = results,
+                        failed = failed,
+                        keyOf = keyOf,
+                        done = done,
+                        total = total,
+                        onProgress = onProgress,
+                        continuity = ledger.continuityBlock(),
+                    )
+                    ledger.record(batch.positions.map { lines[it].text }, translated)
+                }
+            } else {
+                // A parallel run has no earlier answer to learn from, so every batch gets the same block:
+                // the casting sheet, once, with no running memory behind it.
+                val continuity = ledger.continuityBlock()
+                val permits = Semaphore(maxConcurrency)
+                coroutineScope {
+                    batches
+                        .map { batch ->
+                            async {
+                                permits.withPermit {
+                                    runBatch(
+                                        batch = batch,
+                                        request = request,
+                                        results = results,
+                                        failed = failed,
+                                        keyOf = keyOf,
+                                        done = done,
+                                        total = total,
+                                        onProgress = onProgress,
+                                        continuity = continuity,
+                                    )
+                                }
                             }
                         }
-                    }
-                    .awaitAll()
+                        .awaitAll()
+                }
             }
         }
 
@@ -122,6 +162,11 @@ class BatchingTranslator(
         return TranslationResult(translations, providerName, failed.toSet())
     }
 
+    /**
+     * Translates one batch and writes its lines into [results]. Returns the batch's translations in order,
+     * with a line that fell back to its source text reported as that source text, so the caller can feed
+     * the ledger without re-reading [results].
+     */
     private suspend fun runBatch(
         batch: Batch,
         request: TranslationRequest,
@@ -131,7 +176,8 @@ class BatchingTranslator(
         done: AtomicInteger,
         total: Int,
         onProgress: (Int, Int) -> Unit,
-    ) {
+        continuity: String,
+    ): List<String> {
         val batchLines = batch.positions.map { request.lines[it] }
         val batchRequest = TranslationRequest(
             lines = batchLines,
@@ -139,6 +185,8 @@ class BatchingTranslator(
             targetLanguage = request.targetLanguage,
             contextLines = batch.context,
             glossary = request.glossary,
+            contextBrief = request.contextBrief ?: contextBrief,
+            continuity = continuity,
         )
         val outcome = translateBatchWithRetry(batchRequest, batch.number)
         val failedPositions = batchLines
@@ -149,18 +197,23 @@ class BatchingTranslator(
         // A provider that breaks its contract by returning a different number of lines is not trusted at all.
         val sizeMatches = outcome.translations.size == batchLines.size
 
+        val translations = ArrayList<String>(batchLines.size)
         batchLines.forEachIndexed { offset, line ->
             val position = batch.positions[offset]
             val translation = if (sizeMatches) outcome.translations.getOrNull(offset) else null
             if (translation != null && offset !in failedPositions) {
-                results[position] = LineBudget.enforce(translation, line.maxChars)
+                val enforced = LineBudget.enforce(translation, line.maxChars)
+                translations += enforced
+                results[position] = enforced
                 cache.put(keyOf(line), translation)
             } else {
+                translations += line.text
                 results[position] = line.text
                 failed += line.index
             }
         }
         onProgress(done.addAndGet(batchLines.size), total)
+        return translations
     }
 
     private suspend fun translateBatchWithRetry(

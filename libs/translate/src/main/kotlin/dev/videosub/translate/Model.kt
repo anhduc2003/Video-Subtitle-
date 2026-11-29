@@ -17,7 +17,14 @@ data class SubtitleLine(val index: Int, val text: String, val maxChars: Int? = n
  * @property sourceLanguage `"zh"`, `"en"`, or `"auto"`.
  * @property targetLanguage `"vi"` in production; any ISO code the prompt can name works.
  * @property contextLines source lines that precede this batch, for pronoun and tone continuity. They are
- *   context only: never translated, never returned.
+ *   context only: never translated, never returned. Ignored when [continuity] is non-empty, because the
+ *   ledger's lines carry their Vietnamese already, which is strictly more information.
+ * @property contextBrief what the context pass learned about the video: who the characters are and which
+ *   Vietnamese pronouns each relationship keeps. Null when the pass did not run, which costs only quality,
+ *   never correctness.
+ * @property continuity the running memory of the batches already translated, rendered by
+ *   [AddressLedger.continuityBlock]. [BatchingTranslator] fills this in itself when it runs sequentially;
+ *   a caller building its own prompt sets it directly.
  * @property glossary source term to Vietnamese term. Passed to the model and folded into the cache key.
  */
 data class TranslationRequest(
@@ -26,6 +33,8 @@ data class TranslationRequest(
     val targetLanguage: String,
     val contextLines: List<String> = emptyList(),
     val glossary: Map<String, String> = emptyMap(),
+    val contextBrief: ContextBrief? = null,
+    val continuity: String = "",
 )
 
 /**

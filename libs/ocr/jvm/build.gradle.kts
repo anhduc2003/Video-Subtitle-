@@ -48,6 +48,16 @@ tasks.register<JavaExec>("detDebug") {
     classpath = sourceSets["main"].runtimeClasspath
 }
 
+// Measures what the text-mask gate saves on a real video: one run over frames from
+// `ffmpeg -vf fps=4`, plus an optional per-cue pass using libs/detect's CSV.
+tasks.register<JavaExec>("frameGate") {
+    group = "verification"
+    description = "Measure the fingerprint gate's savings on a frames directory"
+    mainClass.set("dev.videosub.ocr.bench.FrameGateCliKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    args = (project.findProperty("gateArgs") as String? ?: "").split(' ').filter { it.isNotBlank() }
+}
+
 tasks.test {
     useJUnitPlatform()
     testLogging {
