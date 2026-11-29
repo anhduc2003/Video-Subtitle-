@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phụ Đề Việt</string>
+
+    <string name="provider_mlkit_on_device">ML Kit — on device</string>
+    <string name="provider_openai_compatible">OpenAI-compatible API</string>
+
+    <string name="label_script">Subtitle script</string>
+    <string name="script_auto">Auto</string>
+    <string name="script_latin">Latin</string>
+    <string name="script_chinese">Chinese</string>
+    <string name="script_japanese">Japanese</string>
+    <string name="script_korean">Korean</string>
+    <string name="script_devanagari">Devanagari</string>
+    <string name="provider_kiro_gateway">Kiro (via gateway)</string>
+    <string name="provider_hint_kiro_gateway">Needs the gateway running on your computer (kRouter, for example) with the phone on the same Wi-Fi. No API key unless the gateway asks for one.</string>
+    <string name="provider_hint_openai_compatible">Paste the API base URL and key for your provider (OpenAI, DeepSeek, Grok or a compatible gateway).</string>
+
+    <string name="pick_headline">Translate burned-in subtitles into Vietnamese</string>
+    <string name="pick_subhead">Pick a video. The app finds the subtitle band, reads every line, translates it and burns the Vietnamese back in on the original timing.</string>
+    <string name="pick_cta">Choose a video</string>
+    <string name="pick_browse">Choose another file</string>
+    <string name="pick_feature_detect">Automatic band detection</string>
+    <string name="pick_feature_detect_desc">Frames are scanned to find the subtitle band — and you can adjust it by hand.</string>
+    <string name="pick_feature_translate">On-device translation</string>
+    <string name="pick_feature_translate_desc">ML Kit works offline after the first download, or plug in any API you like.</string>
+    <string name="pick_feature_export">A new video file</string>
+    <string name="pick_feature_export_desc">Audio untouched, new text on the original cue timing.</string>
+
+    <string name="preparing_video">Reading video…</string>
+    <string name="detecting_band">Looking for the subtitle band…</string>
+    <string name="band_detected">Subtitle band found</string>
+    <string name="band_manual">You are placing the band by hand</string>
+    <string name="band_missing">No text found in this band. Drag the frame onto the subtitles.</string>
+    <string name="band_hint">Drag to move, drag the edges to resize.</string>
+
+    <string name="review_title">Check the subtitle band</string>
+    <string name="label_duration">Duration</string>
+    <string name="label_resolution">Resolution</string>
+    <string name="label_size">Size</string>
+    <string name="label_frame_rate">FPS</string>
+    <string name="label_provider">Translation source</string>
+    <string name="label_mask">How the original is hidden</string>
+    <string name="label_target">Target language</string>
+    <string name="target_language_value">Vietnamese</string>
+    <string name="target_language_note">Source language detected automatically</string>
+    <string name="mask_solid">Solid colour</string>
+    <string name="mask_blur">Frosted</string>
+    <string name="start_cta">Start translating</string>
+    <string name="settings_cta">Translation settings</string>
+    <string name="change_video">Choose another video</string>
+    <string name="provider_offline_hint">Runs entirely on device</string>
+    <string name="provider_cloud_hint">Needs an API key</string>
+
+    <string name="processing_title">Working</string>
+    <string name="stage_analyzing">Analysing video</string>
+    <string name="stage_reading">Reading subtitles</string>
+    <string name="stage_translating">Translating to Vietnamese</string>
+    <string name="stage_rendering">Exporting video</string>
+    <string name="cancel">Cancel</string>
+    <string name="processing_note">Long videos take a few minutes. Keep the app open while it exports.</string>
+
+    <string name="result_title">Your translated video is ready</string>
+    <string name="result_saved_to">Saved to Movies/VideoSubVi</string>
+    <string name="result_cue_count">%1$d subtitle lines</string>
+    <string name="share">Share</string>
+    <string name="export_srt">Export .srt</string>
+    <string name="srt_saved">Subtitle file saved to Download/VideoSubVi</string>
+    <string name="new_video">Another video</string>
+    <string name="open_video">Open video</string>
+
+    <string name="settings_title">Translation settings</string>
+    <string name="settings_provider_section">Translation source</string>
+    <string name="settings_api_key">API key</string>
+    <string name="settings_api_key_saved">A key is saved. Enter a new one to replace it.</string>
+    <string name="settings_api_key_empty">No key yet</string>
+    <string name="settings_base_url">API base URL (OpenAI-compatible)</string>
+    <string name="settings_model">Model</string>
+    <string name="settings_security_note">Keys are encrypted with the Android Keystore and never shown again.</string>
+    <string name="save">Save</string>
+    <string name="close">Close</string>
+    <string name="clear_key">Clear key</string>
+    <string name="api_key_required">This source needs an API key</string>
+
+    <string name="error_title">Something went wrong</string>
+    <string name="error_unreadable">This video could not be opened. Try another file.</string>
+    <string name="error_no_video_track">This file has no video track.</string>
+    <string name="error_unsupported_codec">This device cannot decode this video format.</string>
+    <string name="error_empty">The video is empty or still downloading.</string>
+    <string name="error_no_subtitles">No readable subtitles in the chosen band. Drag the frame onto the text, or pick a video with clearer burned-in subtitles.</string>
+    <string name="error_render">Export failed. Try again or pick a different mask style.</string>
+    <string name="error_translate">Translation failed. Check your connection or switch to the on-device source.</string>
+    <string name="error_generic">Unexpected error.</string>
+    <string name="try_again">Try again</string>
+    <string name="back">Back</string>
+    <string name="cancelled">Cancelled</string>
+    <string name="saved">Saved</string>
+    <string name="not_supported_share">No app available to share the video</string>
+</resources>

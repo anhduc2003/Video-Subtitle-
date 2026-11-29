@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phụ Đề Việt</string>
+
+    <string name="provider_mlkit_on_device">ML Kit — dịch trên máy</string>
+    <string name="provider_openai_compatible">API tương thích OpenAI</string>
+
+    <string name="label_script">Kiểu chữ phụ đề</string>
+    <string name="script_auto">Tự nhận</string>
+    <string name="script_latin">Latinh</string>
+    <string name="script_chinese">Trung</string>
+    <string name="script_japanese">Nhật</string>
+    <string name="script_korean">Hàn</string>
+    <string name="script_devanagari">Devanagari</string>
+    <string name="provider_kiro_gateway">Kiro (qua gateway)</string>
+    <string name="provider_hint_kiro_gateway">Cần gateway chạy trên máy tính của bạn (ví dụ kRouter) và điện thoại cùng mạng Wi-Fi. Không cần API key nếu gateway không yêu cầu.</string>
+    <string name="provider_hint_openai_compatible">Dán địa chỉ API và API key của nhà cung cấp bạn dùng (OpenAI, DeepSeek, Grok hoặc gateway tương thích).</string>
+
+    <string name="pick_headline">Dịch phụ đề cứng sang tiếng Việt</string>
+    <string name="pick_subhead">Chọn một video. App tự tìm dải phụ đề, đọc từng câu, dịch và ghép bản tiếng Việt vào đúng chỗ cũ.</string>
+    <string name="pick_cta">Chọn video</string>
+    <string name="pick_browse">Chọn từ tệp khác</string>
+    <string name="pick_feature_detect">Tự tìm vùng phụ đề</string>
+    <string name="pick_feature_detect_desc">Quét khung hình để xác định dải phụ đề — bạn vẫn chỉnh lại được bằng tay.</string>
+    <string name="pick_feature_translate">Dịch ngay trên máy</string>
+    <string name="pick_feature_translate_desc">ML Kit dịch offline sau lần tải đầu tiên, hoặc dùng API bạn chọn.</string>
+    <string name="pick_feature_export">Xuất video mới</string>
+    <string name="pick_feature_export_desc">Giữ nguyên âm thanh, chữ hiện đúng nhịp của phụ đề gốc.</string>
+
+    <string name="preparing_video">Đang đọc video…</string>
+    <string name="detecting_band">Đang tìm vùng phụ đề…</string>
+    <string name="band_detected">Đã tìm thấy dải phụ đề</string>
+    <string name="band_manual">Bạn đang tự đặt vùng phụ đề</string>
+    <string name="band_missing">Chưa thấy chữ trong dải này. Kéo khung để chọn đúng vùng phụ đề.</string>
+    <string name="band_hint">Kéo khung để di chuyển, kéo hai mép để đổi chiều cao.</string>
+
+    <string name="review_title">Kiểm tra vùng phụ đề</string>
+    <string name="label_duration">Thời lượng</string>
+    <string name="label_resolution">Độ phân giải</string>
+    <string name="label_size">Dung lượng</string>
+    <string name="label_frame_rate">FPS</string>
+    <string name="label_provider">Nguồn dịch</string>
+    <string name="label_mask">Kiểu che phụ đề gốc</string>
+    <string name="label_target">Ngôn ngữ đích</string>
+    <string name="target_language_value">Tiếng Việt</string>
+    <string name="target_language_note">Tự động nhận ngôn ngữ gốc</string>
+    <string name="mask_solid">Khối màu</string>
+    <string name="mask_blur">Nền mờ</string>
+    <string name="start_cta">Bắt đầu dịch</string>
+    <string name="settings_cta">Cài đặt dịch</string>
+    <string name="change_video">Chọn video khác</string>
+    <string name="provider_offline_hint">Chạy hoàn toàn trên máy</string>
+    <string name="provider_cloud_hint">Cần API key</string>
+
+    <string name="processing_title">Đang xử lý</string>
+    <string name="stage_analyzing">Phân tích video</string>
+    <string name="stage_reading">Đọc phụ đề</string>
+    <string name="stage_translating">Dịch sang tiếng Việt</string>
+    <string name="stage_rendering">Xuất video</string>
+    <string name="cancel">Huỷ</string>
+    <string name="processing_note">Video dài có thể mất vài phút. Giữ app mở trong lúc xuất.</string>
+
+    <string name="result_title">Bản dịch đã sẵn sàng</string>
+    <string name="result_saved_to">Đã lưu vào Movies/VideoSubVi</string>
+    <string name="result_cue_count">%1$d câu phụ đề</string>
+    <string name="share">Chia sẻ</string>
+    <string name="export_srt">Xuất .srt</string>
+    <string name="srt_saved">Đã lưu tệp phụ đề vào Download/VideoSubVi</string>
+    <string name="new_video">Video khác</string>
+    <string name="open_video">Mở video</string>
+
+    <string name="settings_title">Cài đặt dịch</string>
+    <string name="settings_provider_section">Nguồn dịch</string>
+    <string name="settings_api_key">API key</string>
+    <string name="settings_api_key_saved">Đã lưu khoá. Nhập khoá mới để thay.</string>
+    <string name="settings_api_key_empty">Chưa có khoá</string>
+    <string name="settings_base_url">Địa chỉ API (OpenAI-compatible)</string>
+    <string name="settings_model">Mô hình</string>
+    <string name="settings_security_note">Khoá được mã hoá bằng Android Keystore và không hiện lại trong app.</string>
+    <string name="save">Lưu</string>
+    <string name="close">Đóng</string>
+    <string name="clear_key">Xoá khoá</string>
+    <string name="api_key_required">Cần API key để dùng nguồn dịch này</string>
+
+    <string name="error_title">Có lỗi xảy ra</string>
+    <string name="error_unreadable">Không mở được video này. Hãy chọn tệp khác.</string>
+    <string name="error_no_video_track">Tệp này không có hình ảnh.</string>
+    <string name="error_unsupported_codec">Máy không giải mã được định dạng video này.</string>
+    <string name="error_empty">Video rỗng hoặc chưa tải xong.</string>
+    <string name="error_no_subtitles">Không đọc được phụ đề nào trong vùng đã chọn. Thử kéo khung bao đúng dòng chữ, hoặc chọn video có phụ đề cứng rõ hơn.</string>
+    <string name="error_render">Xuất video thất bại. Thử lại hoặc chọn kiểu che khác.</string>
+    <string name="error_translate">Không dịch được. Kiểm tra kết nối hoặc chuyển sang nguồn dịch trên máy.</string>
+    <string name="error_generic">Đã xảy ra lỗi không mong muốn.</string>
+    <string name="try_again">Thử lại</string>
+    <string name="back">Quay lại</string>
+    <string name="cancelled">Đã huỷ</string>
+    <string name="saved">Đã lưu</string>
+    <string name="not_supported_share">Không có ứng dụng nào để chia sẻ video</string>
+</resources>

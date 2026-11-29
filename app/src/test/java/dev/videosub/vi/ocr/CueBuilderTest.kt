@@ -1,0 +1,146 @@
+package dev.videosub.vi.ocr
+
+import dev.videosub.vi.pipeline.Cue
+import dev.videosub.vi.pipeline.SubtitleBox
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CueBuilderTest {
+
+    @Test
+    fun `repeated text across samples becomes one cue, not one cue per frame`() {
+        val samples = (0 until 8).map { index ->
+            OcrSample(index * 250L, "Hello there, how are you")
+        }
+        val cues = CueBuilder.build(samples, intervalMs = 250)
+
+        assertEquals(1, cues.size)
+        // Half an interval of padding on both ends recovers the real cue timing.
+        assertEquals(0L, cues[0].startMs)
+        assertEquals(7 * 250L + 125L, cues[0].endMs)
+    }
+
+    @Test
+    fun `a text change starts a new cue`() {
+        val samples = listOf(
+            OcrSample(0, "Where are you going"),
+            OcrSample(250, "Where are you going"),
+            OcrSample(500, "Where are you going"),
+            OcrSample(750, "I am leaving now"),
+            OcrSample(1000, "I am leaving now"),
+            OcrSample(1250, "I am leaving now"),
+        )
+        val cues = CueBuilder.build(samples, intervalMs = 250)
+
+        assertEquals(2, cues.size)
+        assertEquals("Where are you going", cues[0].sourceText)
+        assertEquals("I am leaving now", cues[1].sourceText)
+        assertTrue(cues[1].startMs > cues[0].endMs - 200)
+    }
+
+    @Test
+    fun `small OCR differences inside one cue are tolerated`() {
+        val samples = listOf(
+            OcrSample(0, "The quick brown fox jumps"),
+            OcrSample(250, "The quick brown foxjum ps"),
+            OcrSample(500, "The qulck brown fox jumps"),
+        )
+        val cues = CueBuilder.build(samples, intervalMs = 250)
+        assertEquals(1, cues.size)
+    }
+
+    @Test
+    fun `blank samples close the current cue`() {
+        val samples = listOf(
+            OcrSample(0, "First line"),
+            OcrSample(250, "First line"),
+            OcrSample(500, ""),
+            OcrSample(750, ""),
+            OcrSample(2000, "Second line"),
+            OcrSample(2250, "Second line"),
+        )
+        val cues = CueBuilder.build(samples, intervalMs = 250)
+        assertEquals(2, cues.size)
+        assertEquals("First line", cues[0].sourceText)
+        assertEquals("Second line", cues[1].sourceText)
+    }
+
+    @Test
+    fun `cues separated by a short flicker merge`() {
+        val samples = listOf(
+            OcrSample(0, "So this is the plan"),
+            OcrSample(100, "So this is the plan"),
+            OcrSample(200, ""),
+            OcrSample(300, "So this is the plan for today"),
+            OcrSample(400, "So this is the plan for today"),
+        )
+        val cues = CueBuilder.build(samples, intervalMs = 100)
+        assertEquals(1, cues.size)
+        assertEquals("So this is the plan for today", cues[0].sourceText)
+    }
+
+    @Test
+    fun `cues shorter than 300ms are dropped`() {
+        val samples = listOf(OcrSample(1000, "Blink"))
+        val cues = CueBuilder.build(samples, intervalMs = 100)
+        assertTrue(cues.isEmpty())
+    }
+
+    @Test
+    fun `normalisation runs before grouping`() {
+        val samples = listOf(
+            OcrSample(0, "  | I am here  "),
+            OcrSample(250, "I am here"),
+        )
+        val cues = CueBuilder.build(samples, intervalMs = 250)
+        assertEquals(1, cues.size)
+        assertEquals("I am here", cues[0].sourceText)
+    }
+
+    @Test
+    fun `cue keeps the boxes its samples were found in`() {
+        val first = SubtitleBox(0.05f, 0.70f, 0.95f, 0.80f)
+        val second = SubtitleBox(0.05f, 0.84f, 0.95f, 0.94f)
+        val samples = listOf(
+            OcrSample(0, "Hello", first),
+            OcrSample(250, "Hello", first),
+            OcrSample(500, "Hello", second),
+            OcrSample(750, "Hello", second),
+        )
+        val cue = CueBuilder.build(samples, intervalMs = 250).single()
+        assertEquals(4, cue.boxes.size)
+        assertEquals(first, cue.boxAt(100))
+        assertEquals(second, cue.boxAt(600))
+    }
+
+    @Test
+    fun `merging cues keeps every box`() {
+        val first = SubtitleBox(0.05f, 0.70f, 0.95f, 0.80f)
+        val second = SubtitleBox(0.05f, 0.72f, 0.95f, 0.82f)
+        val samples = listOf(
+            OcrSample(0, "So this is the plan", first),
+            OcrSample(100, "So this is the plan", first),
+            OcrSample(200, "", null),
+            OcrSample(300, "So this is the plan for today", second),
+            OcrSample(400, "So this is the plan for today", second),
+        )
+        val cue = CueBuilder.build(samples, intervalMs = 100).single()
+        assertEquals(4, cue.boxes.size)
+        assertEquals(first, cue.boxAt(0))
+        assertEquals(second, cue.boxAt(400))
+    }
+
+    @Test
+    fun `cues are ordered and never negative`() {
+        val samples = listOf(
+            OcrSample(0, "Early"),
+            OcrSample(250, "Early"),
+            OcrSample(1000, "Later"),
+            OcrSample(1250, "Later"),
+        )
+        val cues: List<Cue> = CueBuilder.build(samples, intervalMs = 250)
+        assertEquals(cues.sortedBy { it.startMs }, cues)
+        assertTrue(cues.all { it.startMs >= 0 && it.endMs > it.startMs })
+    }
+}
