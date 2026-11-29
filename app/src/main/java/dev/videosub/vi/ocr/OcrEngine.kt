@@ -21,6 +21,9 @@ import dev.videosub.vi.pipeline.OcrScript
  */
 interface OcrEngine {
 
+    /** What actually reads the crops, for the log and the result screen: `mlkit`, `pp-ocr-v6-tiny`, … */
+    val id: String
+
     /** Scripts this engine can actually recognise; the UI offers these plus `AUTO`. */
     val scripts: List<OcrScript>
 
@@ -29,6 +32,12 @@ interface OcrEngine {
 
     /** Recognises the text in [image], which is already cropped and upscaled. Never throws. */
     suspend fun read(image: Bitmap, script: OcrScript, slot: Int = 0): String
+
+    /**
+     * Pays the one-off cost of loading models before the first crop, so the first cue is not the one
+     * that waits for a session to be created. Engines that have nothing to load keep the default.
+     */
+    suspend fun warmup() {}
 }
 
 /**
@@ -41,6 +50,8 @@ interface OcrEngine {
 class MlKitOcrEngine(
     private val onNote: (String) -> Unit = {},
 ) : OcrEngine {
+
+    override val id: String = "mlkit"
 
     private val clients = HashMap<Pair<OcrScript, Int>, TextRecognizer>()
 

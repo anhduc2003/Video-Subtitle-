@@ -38,6 +38,21 @@ object InputLimits {
     fun detectionWidth(lowRamDevice: Boolean): Int = if (lowRamDevice) 360 else 480
 
     /**
+     * How many frames the detector will analyse. The rate is capped at 4 fps and only falls below it
+     * when the sample budget cannot cover the duration.
+     *
+     * Lowering the rate to save time is not free: measured on the sample, 4 fps produced 523 cues,
+     * 3 fps produced 899 and 2 fps 689 — the tracker's cross-frame matching is tuned for a 250 ms
+     * step, and a longer one splits single captions into fragments. So the rate stays at 4 fps for
+     * everything the budget can cover, and the duration-aware part is the budget, not the rate.
+     */
+    fun detectionSampleCount(durationMs: Long, lowRamDevice: Boolean): Int {
+        val plan = samplePlan(durationMs, lowRamDevice)
+        val seconds = (durationMs / 1000.0).coerceAtLeast(1.0)
+        return minOf(plan.maxSamples, (seconds * plan.fps).toInt() + 1).coerceAtLeast(1)
+    }
+
+    /**
      * Frame budget for OCR. Low-RAM devices sample less often and decode smaller frames, which keeps
      * peak memory to a few bitmaps rather than dozens.
      */

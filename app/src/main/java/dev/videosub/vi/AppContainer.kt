@@ -14,7 +14,9 @@ import dev.videosub.vi.data.SettingsRepository
 import dev.videosub.vi.detect.DetectLibrary
 import dev.videosub.vi.detect.FallbackSubtitleDetector
 import dev.videosub.vi.detect.RegionScanSubtitleDetector
+import dev.videosub.vi.ocr.MlKitOcrEngine
 import dev.videosub.vi.ocr.MlKitSubtitleOcr
+import dev.videosub.vi.ocr.OcrLibrary
 import dev.videosub.vi.pipeline.OcrScript
 import dev.videosub.vi.pipeline.ProviderOption
 import dev.videosub.vi.pipeline.SubtitleDetector
@@ -67,10 +69,21 @@ class AppContainer(context: Context) {
     )
     val bands = BandStore(appContext)
 
+    private val mlKitOcrEngine = MlKitOcrEngine { message -> sessionLog.note("ocr", message) }
+
+    /** PP-OCR reads by default; ML Kit is the automatic fallback, and the probe measures both. */
+    private val ocrInstallation = OcrLibrary.install(
+        context = appContext,
+        mlKit = mlKitOcrEngine,
+        onNote = { message -> sessionLog.note("ocr", message) },
+    )
+
     private val ocr = MlKitSubtitleOcr(
         context = appContext,
         lowRamDevice = { lowRam },
         onNote = { message -> sessionLog.note("ocr", message) },
+        engine = ocrInstallation.engine,
+        abProbe = ocrInstallation.ab,
     )
 
     /** Scripts offered in the review screen: auto-guess plus every bundled recogniser. */
