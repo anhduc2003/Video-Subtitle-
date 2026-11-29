@@ -31,7 +31,25 @@ fun main(args: Array<String>) {
         opts[key] = if (i + 1 < args.size && !args[i + 1].startsWith("--")) args[++i] else "true"
         i++
     }
-    val image = ImageIO.read(File(opts.getValue("image")))
+    val imagePath = opts["image"]
+    if (imagePath == null || opts.containsKey("help")) {
+        println(
+            """
+            Dumps one crop through the detector stage by stage, for comparing this port against
+            tools/det_probe.py on identical pixels.
+
+              --image <file.png>       crop to inspect (required)
+              --engine tiny|small      model set (default tiny)
+              --models <dir>           model directory; default is the classpath
+              --det-limit <px>         detector long-side cap (default 960)
+              --det-limit-type max|min
+              --dump-input <file.f32>  write the network input as raw floats
+              --dump-prob <file.f32>   write the probability map as raw floats
+            """.trimIndent(),
+        )
+        return
+    }
+    val image = ImageIO.read(File(imagePath))
     val pixels = IntArray(image.width * image.height)
     image.getRGB(0, 0, image.width, image.height, pixels, 0, image.width)
     val rgb = RgbImage(image.width, image.height, pixels)

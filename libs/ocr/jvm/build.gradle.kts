@@ -37,6 +37,15 @@ application {
     mainClass = "dev.videosub.ocr.bench.BenchCliKt"
 }
 
+// The detector bisect tool: dumps one crop's detector input, output and boxes, for comparing this
+// port against tools/det_probe.py on identical pixels.
+tasks.register<JavaExec>("detDebug") {
+    group = "verification"
+    description = "Run the detector stage-by-stage on one crop"
+    mainClass.set("dev.videosub.ocr.bench.DetDebugKt")
+    classpath = sourceSets["main"].runtimeClasspath
+}
+
 tasks.test {
     useJUnitPlatform()
     testLogging {

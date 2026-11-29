@@ -157,8 +157,13 @@ python3 libs/ocr/tools/score.py --reference corpus/reference-small.json \
     --crops corpus/crops --manifest corpus/manifest.json
 ```
 
-`tools/det_probe.py` and `DetDebug` dump one crop's detector input, output and boxes from both
-implementations, which is how the port was lined up against the reference when they disagreed.
+`tools/det_probe.py` and `:jvm:detDebug` dump one crop's detector input, output and boxes from both
+implementations, which is how the port was lined up against the reference when they disagreed:
+
+```bash
+python3 libs/ocr/tools/det_probe.py --image crop.png --models /tmp/ocr-models --engine tiny
+./gradlew -p libs/ocr :jvm:detDebug --args="--image crop.png --engine tiny"
+```
 
 ## Results (desktop JVM only)
 
