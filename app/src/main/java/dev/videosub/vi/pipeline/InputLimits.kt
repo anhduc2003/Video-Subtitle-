@@ -41,7 +41,9 @@ object InputLimits {
         return SamplePlan(
             fps = fps,
             maxSamples = maxSamples,
-            decodeWidth = if (lowRamDevice) 720 else 960,
+            // 720 px is enough for the detector and for a recogniser crop that is upscaled anyway;
+            // a 4K frame decoded only to be shrunk is the most expensive thing this app can do.
+            decodeWidth = if (lowRamDevice) 540 else 720,
         )
     }
 }

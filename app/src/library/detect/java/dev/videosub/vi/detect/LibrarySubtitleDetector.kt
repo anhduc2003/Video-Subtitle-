@@ -112,7 +112,7 @@ class LibrarySubtitleDetector(
         )
         if (cues.isEmpty() || frameWidth <= 0 || frameHeight <= 0) return SubtitleTimeline()
 
-        return timeline(cues, frameWidth, frameHeight, session.textFrameRatio)
+        return timeline(cues, frameWidth, frameHeight, session.textFrameRatio, session)
     }
 
     private fun timeline(
@@ -120,6 +120,7 @@ class LibrarySubtitleDetector(
         width: Int,
         height: Int,
         confidence: Float,
+        session: dev.videosub.detect.SessionStats,
     ): SubtitleTimeline {
         fun normalized(box: Box): SubtitleBox = SubtitleBox(
             left = box.left.toFloat() / width,
@@ -139,6 +140,10 @@ class LibrarySubtitleDetector(
             tracks = tracks,
             fallbackBand = medianBand(cues, width, height, confidence),
             confidence = confidence,
+            // These tracks are complete cue windows, so OCR reads one frame per cue instead of
+            // scanning every sampled frame again.
+            cueTracks = true,
+            analyzedFrames = session.framesAnalyzed.toInt(),
         )
     }
 

@@ -226,8 +226,12 @@ class TranslationPipelineTest {
                     onProgress: (Float) -> Unit,
                     preview: Boolean,
                 ) = SubtitleTimeline(
-                    tracks = listOf(SubtitleTrack(900, 4_500, listOf(CueBox(1_000, topBox)))),
+                    tracks = listOf(
+                        SubtitleTrack(900, 2_100, listOf(CueBox(1_000, topBox))),
+                        SubtitleTrack(2_400, 3_600, listOf(CueBox(2_500, topBox))),
+                    ),
                     fallbackBand = fallbackBand,
+                    cueTracks = true,
                 )
 
                 override fun boxFinder() = TextBoxFinder { _, _, _ -> topBox }
@@ -273,12 +277,66 @@ class TranslationPipelineTest {
             ),
         ) { progress -> if (progress.stage == PipelineStage.TRANSLATING) details += progress.detail }
 
-        // Reading ends with "0 of 2": the total is only known once the OCR stage has read every sample.
+        // A cue-track timeline knows the total before OCR starts, so the counter moves while reading.
         assertEquals(0 to 2, counted.first())
         assertEquals(2 to 2, counted.last())
         assertTrue("counter went backwards: $counted", counted.zipWithNext().all { (a, b) -> a.first <= b.first })
-        assertEquals("2/2", details.last())
+        // Translation no longer rewrites the counter; the telemetry above owns it.
+        assertTrue("translation wrote a counter detail: $details", details.all { it == null })
+    @Test
+    fun `every stage reports its own wall clock`() = runTest {
+        val reported = mutableListOf<List<StageTiming>>()
+        val pipeline = TranslationPipeline(
+            probe = object : MediaProbe {
+                override suspend fun probe(uri: String) = ProbeResult.Success(info)
+            },
+            detector = object : SubtitleDetector {
+                override suspend fun detect(
+                    info: VideoInfo,
+                    onProgress: (Float) -> Unit,
+                    preview: Boolean,
+                ) = SubtitleTimeline(
+                    tracks = listOf(SubtitleTrack(900, 2_500, listOf(CueBox(1_000, topBox)))),
+                    fallbackBand = fallbackBand,
+                    cueTracks = true,
+                    analyzedFrames = 2_670,
+                )
+
+                override fun boxFinder() = TextBoxFinder { _, _, _ -> topBox }
+            },
+            ocr = object : SubtitleOcr {
+                override val supportedScripts = listOf(OcrScript.LATIN)
+                override suspend fun readCues(
+                    info: VideoInfo,
+                    timeline: SubtitleTimeline,
+                    boxFinder: TextBoxFinder,
+                    script: OcrScript,
+                    onProgress: (Float) -> Unit,
+                ) = OcrResult(
+                    cues = listOf(Cue(1_000, 2_400, "hello")),
+                    sampledFrames = 523,
+                    framesWithText = 523,
+                    script = OcrScript.LATIN,
+                )
+            },
+            renderer = object : VideoRenderer {
+                override suspend fun render(request: RenderRequest, onProgress: (Float) -> Unit) =
+                    RenderedVideo("/tmp/out.mp4", request.info.durationMs, 1)
+            },
+            publisher = FakePublisher(),
+            workDirectory = { File(System.getProperty("java.io.tmpdir")) },
+            onTimings = { reported += it },
+        )
+
+        val result = pipeline.process(ProcessRequest(info, fallbackBand, silentProvider(), MaskStyle.SOLID)) {}
+
+        assertEquals(listOf("probe", "detect", "ocr", "translate", "render"), reported.single().map { it.label })
+        assertEquals(2_670, reported.single().first { it.label == "detect" }.frames)
+        assertEquals(523, reported.single().first { it.label == "ocr" }.frames)
+        assertEquals(reported.single().map { it.label }, result.timings.map { it.label })
+        assertTrue("a stage reported a negative clock: ${result.timings}", result.timings.all { it.elapsedMs >= 0 })
     }
+}
 
     @Test
     fun `a stage that reports every sampled frame is throttled before it reaches the screen`() = runTest {

@@ -108,6 +108,15 @@ class AppContainer(context: Context) {
             sessionLog.note("pipeline", "job started for ${info.width}x${info.height} ${info.durationMs} ms")
         },
         onJobFinished = { journal.finish() },
+        onTimings = { timings ->
+            sessionLog.note(
+                "timings",
+                timings.joinToString(", ") { timing ->
+                    val frames = if (timing.frames > 0) " (${timing.frames} frames)" else ""
+                    "${timing.label} ${timing.elapsedMs} ms$frames"
+                },
+            )
+        },
     )
 
     fun createProvider(current: AppSettings): TranslationProvider = registry.create(

@@ -54,12 +54,12 @@ class InputLimitsTest {
         val full = InputLimits.samplePlan(667_566, lowRamDevice = false)
         assertEquals(4.0, full.fps, 0.0001)
         assertEquals(6000, full.maxSamples)
-        assertEquals(960, full.decodeWidth)
+        assertEquals(720, full.decodeWidth)
 
         val low = InputLimits.samplePlan(667_566, lowRamDevice = true)
         assertEquals(3.0, low.fps, 0.0001)
         assertEquals(2400, low.maxSamples)
-        assertEquals(720, low.decodeWidth)
+        assertEquals(540, low.decodeWidth)
     }
 
     @Test
