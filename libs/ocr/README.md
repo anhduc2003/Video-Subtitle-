@@ -114,8 +114,12 @@ Two tiers, both of them measured end to end. The engine picks the best one whose
 
 | tier | detector | recogniser | where it lives | size | accuracy |
 |---|---|---|---|---|---|
-| `v6-bundled` | `PP-OCRv6_det_small.onnx` 9.93 MB | `PP-OCRv6_rec_tiny.onnx` 4.49 MB + its 27 KB dictionary | inside the APK (assets) | 14.45 MB | 3.33 % CER on 464 crops |
-| `v6-accurate` | the same detector | `PP-OCRv6_rec_small.onnx` 21.23 MB, dictionary inside the ONNX metadata | `filesDir/ocr-models/`, downloaded | 21.2 MB download | **2.50 % CER** |
+| `v6-bundled` | `PP-OCRv6_det_small.onnx` 9.93 MB | `PP-OCRv6_rec_tiny.onnx` 4.49 MB + its 27 KB dictionary | inside the APK (assets) | 14.45 MB | 4.72 % CER (50 adjudicated crops) |
+| `v6-accurate` | the same detector | `PP-OCRv6_rec_small.onnx` 21.23 MB, dictionary inside the ONNX metadata | `filesDir/ocr-models/`, downloaded | 21.2 MB download | **2.50 % CER** (same 50 crops) |
+
+Both CER figures are on the same 50 hand-adjudicated crops, so they compare directly. Against the
+large model's output over all 464 crops the bundled tier sits at 3.33 % — a different reference, not
+a better number.
 
 The bundled tier is what a fresh install with no network reads with — proven, not assumed: the three
 files extracted from a built APK, with nothing else on the model path, recognise the sample crops
