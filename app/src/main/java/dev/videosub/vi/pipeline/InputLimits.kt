@@ -30,6 +30,14 @@ object InputLimits {
     }
 
     /**
+     * The width the detector analyses. Measured on the 576x1024 sample: 480 px keeps the same cue
+     * count as native 576 (526 vs 523 cues, median 1000 ms) at 72% of the analysis time, while 384 px
+     * starts losing cues (507). OCR then reads its cue frames at [SamplePlan.decodeWidth], so the
+     * recogniser still gets a 720 px frame to crop from.
+     */
+    fun detectionWidth(lowRamDevice: Boolean): Int = if (lowRamDevice) 360 else 480
+
+    /**
      * Frame budget for OCR. Low-RAM devices sample less often and decode smaller frames, which keeps
      * peak memory to a few bitmaps rather than dozens.
      */

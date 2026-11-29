@@ -63,8 +63,9 @@ class LibrarySubtitleDetector(
         val durationSeconds = info.durationMs / 1000.0
         val sampleCount = minOf(plan.maxSamples, (durationSeconds * plan.fps).toInt() + 1)
             .coerceAtLeast(1)
+        val analysisWidth = InputLimits.detectionWidth(lowRamDevice())
         onNote("detect: library scan, $sampleCount samples at ${"%.2f".format(plan.fps)} fps, " +
-            "decode width ${plan.decodeWidth}")
+            "analysis width $analysisWidth")
 
         val tracker = SubtitleTracker(
             TrackerConfig(
@@ -83,7 +84,7 @@ class LibrarySubtitleDetector(
             for (index in 0 until sampleCount) {
                 currentCoroutineContext().ensureActive()
                 val timeMs = minOf(info.durationMs, intervalMs / 2 + index * intervalMs)
-                val frame = source.frameAt(timeMs, targetWidth = plan.decodeWidth)
+                val frame = source.frameAt(timeMs, targetWidth = analysisWidth)
                 if (frame != null) {
                     try {
                         if (frameWidth == 0) {
