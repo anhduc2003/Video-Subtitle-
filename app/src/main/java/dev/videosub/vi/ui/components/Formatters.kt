@@ -33,3 +33,15 @@ fun formatElapsed(elapsedMs: Long): String {
     val totalSeconds = (elapsedMs / 1000).coerceAtLeast(0)
     return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 }
+
+/** 2.1s, 41.2s, 2m 05s — one stage's wall clock, short enough to sit in a pill. */
+fun formatStageTime(elapsedMs: Long): String {
+    val millis = elapsedMs.coerceAtLeast(0)
+    // A zero clock is a stage that was instant, not a stage that reported nothing.
+    if (millis == 0L) return "<0.1s"
+    return if (millis < 60_000) {
+        String.format(Locale.US, "%.1fs", millis / 1000.0)
+    } else {
+        "%dm %02ds".format(millis / 60_000, (millis % 60_000) / 1000)
+    }
+}

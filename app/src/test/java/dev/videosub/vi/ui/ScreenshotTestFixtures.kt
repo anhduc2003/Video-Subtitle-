@@ -12,6 +12,7 @@ import dev.videosub.vi.ui.model.RecentItem
 import dev.videosub.vi.ui.model.ResultData
 import dev.videosub.vi.ui.model.ResultFailure
 import dev.videosub.vi.ui.model.ReviewData
+import dev.videosub.vi.ui.model.StageTimingRow
 import dev.videosub.vi.ui.screens.FailureScreen
 import dev.videosub.vi.ui.screens.HomeScreen
 import dev.videosub.vi.ui.screens.ProcessScreen
@@ -252,6 +253,13 @@ private fun resultData() = ResultData(
     savedLabel = "Đã lưu vào Thư viện",
     primaryLabel = "Mở video",
     selectedCue = 2,
+    timings = listOf(
+        StageTimingRow("Xem trước", "2.1s"),
+        StageTimingRow("Tìm vùng", "14.2s"),
+        StageTimingRow("Nhận dạng", "31.6s"),
+        StageTimingRow("Dịch", "18.4s"),
+        StageTimingRow("Xuất", "41.0s"),
+    ),
     cues = listOf(
         CueRow(0, "0:14", "Khi mặt trời lặn, thành phố bắt đầu thở."),
         CueRow(1, "0:19", "Mình đứng ở đây đã ba tiếng rồi."),
