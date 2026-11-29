@@ -28,8 +28,8 @@ android {
         applicationId = "dev.videosub.vi"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.0.0-beta.4"
+        versionCode = 8
+        versionName = "1.0.0-beta.5"
     }
 
     // ML Kit ships native libraries per ABI; 64-bit phones are the target and 32-bit still matters
