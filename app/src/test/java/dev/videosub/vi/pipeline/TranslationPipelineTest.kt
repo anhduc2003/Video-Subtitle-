@@ -1,0 +1,160 @@
+package dev.videosub.vi.pipeline
+
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * The stage machine without Android: verifies the order of the stages, the single monotonic
+ * percentage, that the detector's tracks reach the cues as per-frame boxes, and that an empty read
+ * becomes a first-class "no subtitles" failure rather than an empty export.
+ */
+class TranslationPipelineTest {
+
+    private val info = VideoInfo(
+        uri = "content://video/1",
+        displayName = "clip.mp4",
+        durationMs = 60_000,
+        width = 1080,
+        height = 1920,
+        frameRate = 30f,
+        sizeBytes = 10_000_000,
+        mimeType = "video/mp4",
+    )
+    private val fallbackBand = SubtitleBand(0.05f, 0.70f, 0.95f, 0.80f)
+    private val topBox = SubtitleBox(0.05f, 0.70f, 0.95f, 0.78f)
+    private val lowerBox = SubtitleBox(0.05f, 0.82f, 0.95f, 0.90f)
+
+    private class RecordingRenderer : VideoRenderer {
+        var request: RenderRequest? = null
+        override suspend fun render(request: RenderRequest, onProgress: (Float) -> Unit): RenderedVideo {
+            this.request = request
+            onProgress(0.5f)
+            onProgress(1f)
+            return RenderedVideo("/tmp/out.mp4", request.info.durationMs, 1234)
+        }
+    }
+
+    private class FakePublisher : MediaPublisher {
+        override suspend fun publish(videoFile: String, displayName: String): PublishedVideo =
+            PublishedVideo("content://saved/1", displayName, 1234)
+    }
+
+    @Test
+    fun `runs every stage in order and reports one monotonic percentage`() = runTest {
+        val renderer = RecordingRenderer()
+        val pipeline = TranslationPipeline(
+            probe = object : MediaProbe {
+                override suspend fun probe(uri: String) = ProbeResult.Success(info)
+            },
+            detector = object : SubtitleDetector {
+                override suspend fun detect(info: VideoInfo, onProgress: (Float) -> Unit): SubtitleTimeline {
+                    onProgress(0.5f)
+                    onProgress(1f)
+                    return SubtitleTimeline(
+                        tracks = listOf(
+                            SubtitleTrack(
+                                startMs = 900,
+                                endMs = 2_500,
+                                boxes = listOf(CueBox(1_000, topBox), CueBox(1_500, lowerBox)),
+                            ),
+                        ),
+                        fallbackBand = fallbackBand,
+                        confidence = 0.4f,
+                    )
+                }
+
+                override fun boxFinder() = TextBoxFinder { _, _, _ -> topBox }
+            },
+            ocr = object : SubtitleOcr {
+                override val supportedScripts = listOf(OcrScript.LATIN)
+                override suspend fun readCues(
+                    info: VideoInfo,
+                    timeline: SubtitleTimeline,
+                    boxFinder: TextBoxFinder,
+                    script: OcrScript,
+                    onProgress: (Float) -> Unit,
+                ): OcrResult {
+                    onProgress(1f)
+                    return OcrResult(
+                        cues = listOf(Cue(1_000, 2_400, "hello there")),
+                        sampledFrames = 10,
+                        framesWithText = 8,
+                        script = OcrScript.LATIN,
+                    )
+                }
+            },
+            renderer = renderer,
+            publisher = FakePublisher(),
+            workDirectory = { File(System.getProperty("java.io.tmpdir")) },
+        )
+
+        val provider = object : TranslationProvider {
+            override val id = "fake"
+            override val displayName = "Fake"
+            override suspend fun isAvailable() = true
+            override suspend fun prepare(targetLanguage: String, onProgress: (Float) -> Unit) = onProgress(1f)
+            override suspend fun translate(lines: List<String>, targetLanguage: String) =
+                lines.map { "vi:$it" }
+        }
+
+        val percents = mutableListOf<Int>()
+        val result = pipeline.process(
+            ProcessRequest(info, fallbackBand, provider, MaskStyle.SOLID, script = OcrScript.LATIN),
+        ) { progress -> percents += progress.percent }
+
+        assertEquals(percents.sorted(), percents)
+        assertEquals(100, percents.last())
+        assertEquals("vi:hello there", result.cues.single().translatedText)
+        // The cue left the OCR stage without boxes and picked up the detector's observations.
+        assertEquals(listOf(topBox, lowerBox), result.cues.single().boxes.map { it.box })
+        assertNotNull(renderer.request)
+        assertEquals(MaskStyle.SOLID, renderer.request!!.maskStyle)
+        assertEquals("content://saved/1", result.published.uri)
+    }
+
+    @Test
+    fun `a read with no text is a failure, not an empty export`() = runTest {
+        val pipeline = TranslationPipeline(
+            probe = object : MediaProbe {
+                override suspend fun probe(uri: String) = ProbeResult.Success(info)
+            },
+            detector = object : SubtitleDetector {
+                override suspend fun detect(info: VideoInfo, onProgress: (Float) -> Unit) =
+                    SubtitleTimeline(fallbackBand = fallbackBand)
+
+                override fun boxFinder() = TextBoxFinder { _, _, _ -> null }
+            },
+            ocr = object : SubtitleOcr {
+                override val supportedScripts = listOf(OcrScript.LATIN)
+                override suspend fun readCues(
+                    info: VideoInfo,
+                    timeline: SubtitleTimeline,
+                    boxFinder: TextBoxFinder,
+                    script: OcrScript,
+                    onProgress: (Float) -> Unit,
+                ) = OcrResult(emptyList(), sampledFrames = 120, framesWithText = 0)
+            },
+            renderer = RecordingRenderer(),
+            publisher = FakePublisher(),
+            workDirectory = { File(System.getProperty("java.io.tmpdir")) },
+        )
+        val provider = object : TranslationProvider {
+            override val id = "fake"
+            override val displayName = "Fake"
+            override suspend fun isAvailable() = true
+            override suspend fun prepare(targetLanguage: String, onProgress: (Float) -> Unit) = Unit
+            override suspend fun translate(lines: List<String>, targetLanguage: String) = lines
+        }
+
+        val error = runCatching {
+            pipeline.process(ProcessRequest(info, fallbackBand, provider, MaskStyle.SOLID)) {}
+        }.exceptionOrNull()
+
+        assertTrue(error is NoSubtitlesFoundException)
+        assertEquals(120, (error as NoSubtitlesFoundException).sampledFrames)
+    }
+}
