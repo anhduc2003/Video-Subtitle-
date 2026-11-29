@@ -104,8 +104,19 @@ data class ResultData(
     val primaryLabel: String = "",
     /** Every translated line, so the person can check the work without watching the whole video. */
     val cues: List<CueRow> = emptyList(),
+    /**
+     * Wall-clock per pipeline stage, in the order they ran. Already labelled and formatted, so the
+     * screen never touches a pipeline type; empty when the run reported none.
+     */
+    val timings: List<StageTimingRow> = emptyList(),
     val selectedCue: Int = 0,
     val failure: ResultFailure? = null,
+)
+
+/** One stage's wall clock, labelled and formatted: "Tìm vùng 2.1s". */
+data class StageTimingRow(
+    val label: String,
+    val value: String,
 )
 
 /** A screen that exists because something stopped the flow. */

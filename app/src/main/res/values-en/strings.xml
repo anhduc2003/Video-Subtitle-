@@ -114,6 +114,12 @@
     <string name="stat_duration">Duration</string>
     <string name="stat_resolution">Resolution</string>
     <string name="stat_cues">Lines</string>
+    <string name="stage_probe">Probe</string>
+    <string name="stage_preview">Preview</string>
+    <string name="stage_detect">Detect</string>
+    <string name="stage_ocr">Recognize</string>
+    <string name="stage_translate">Translate</string>
+    <string name="stage_render">Render</string>
     <string name="save_cta">Save to phone</string>
     <string name="share">Share</string>
     <string name="export_srt">Export .srt</string>

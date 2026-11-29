@@ -172,4 +172,26 @@ class CueBuilderTest {
         assertEquals(cues.sortedBy { it.startMs }, cues)
         assertTrue(cues.all { it.startMs >= 0 && it.endMs > it.startMs })
     }
+    @Test
+    fun `detector cues with the same line across a short gap become one cue`() {
+        val first = Cue(1_000, 2_000, "你好吗")
+        val second = Cue(2_100, 3_000, "你好吗")
+        val third = Cue(3_100, 4_000, "我很好")
+
+        val merged = CueBuilder.mergeSameText(listOf(first, second, third))
+
+        assertEquals(2, merged.size)
+        assertEquals(1_000, merged[0].startMs)
+        assertEquals(3_000, merged[0].endMs)
+        assertEquals("我很好", merged[1].sourceText)
+    }
+
+    @Test
+    fun `a long gap keeps two cues apart even when the text repeats`() {
+        val merged = CueBuilder.mergeSameText(
+            listOf(Cue(1_000, 2_000, "你好吗"), Cue(2_500, 3_500, "你好吗")),
+        )
+
+        assertEquals(2, merged.size)
+    }
 }

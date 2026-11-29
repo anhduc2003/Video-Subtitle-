@@ -93,6 +93,23 @@ fun ChipRow(
 }
 
 /**
+ * A still pill of facts: what the app does, what one stage of the pipeline cost. It has no action and
+ * no selection, so it never looks tappable.
+ */
+@Composable
+fun MetaPill(label: String, modifier: Modifier = Modifier) {
+    val colors = LocalAppColors.current
+    Box(
+        modifier = modifier
+            .clip(VShape.chip)
+            .background(colors.surfaceRaised)
+            .padding(horizontal = 9.dp, vertical = 5.dp),
+    ) {
+        Text(text = label, style = VType.caption, color = colors.textSecondary, maxLines = 1)
+    }
+}
+
+/**
  * A chip that opens a sheet: it shows the current value, because the value is the information the
  * person needs before they press the big button.
  */

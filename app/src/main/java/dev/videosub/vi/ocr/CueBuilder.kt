@@ -85,6 +85,13 @@ object CueBuilder {
             .sortedBy { it.startMs }
     }
 
+    /**
+     * Merges adjacent cues that carry the same text across a gap shorter than [MERGE_GAP_MS]. The
+     * detector's own cue windows already merge the common case; this catches the one it splits on a
+     * one-frame glyph change.
+     */
+    fun mergeSameText(cues: List<Cue>): List<Cue> = mergeAdjacent(cues)
+
     private fun mergeAdjacent(cues: List<Cue>): List<Cue> {
         if (cues.size < 2) return cues
         val merged = mutableListOf<Cue>()

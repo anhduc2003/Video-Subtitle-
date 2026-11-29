@@ -45,11 +45,13 @@ import dev.videosub.vi.data.AppSettings
 import dev.videosub.vi.pipeline.OcrScript
 import dev.videosub.vi.pipeline.PipelineStage
 import dev.videosub.vi.pipeline.ProviderOption
+import dev.videosub.vi.pipeline.StageTiming
 import dev.videosub.vi.ui.components.CloudSettingsSheet
 import dev.videosub.vi.ui.components.Toast
 import dev.videosub.vi.ui.components.formatBytes
 import dev.videosub.vi.ui.components.formatDuration
 import dev.videosub.vi.ui.components.formatElapsed
+import dev.videosub.vi.ui.components.formatStageTime
 import dev.videosub.vi.ui.model.BandState
 import dev.videosub.vi.ui.model.Choice
 import dev.videosub.vi.ui.model.CrashNotice
@@ -60,6 +62,7 @@ import dev.videosub.vi.ui.model.RecentItem
 import dev.videosub.vi.ui.model.ResultData
 import dev.videosub.vi.ui.model.ResultFailure
 import dev.videosub.vi.ui.model.ReviewData
+import dev.videosub.vi.ui.model.StageTimingRow
 import dev.videosub.vi.ui.model.ReviewProblem as ProblemCard
 import dev.videosub.vi.ui.model.ReviewProblemKind
 import dev.videosub.vi.ui.screens.FailureScreen
@@ -228,6 +231,7 @@ fun VideoSubViApp(container: AppContainer) {
                                 )
                             },
                             selectedCue = state.selectedCue,
+                            timings = stageTimingRows(state.result.timings),
                         ),
                         onSelectCue = viewModel::selectCue,
                         onSave = viewModel::saveResult,
@@ -533,3 +537,23 @@ private fun engineHintRes(labelKey: String): Int = when (labelKey) {
 
 private fun String.toScript(): OcrScript =
     OcrScript.entries.firstOrNull { it.name.equals(this, ignoreCase = true) } ?: OcrScript.AUTO
+
+/**
+ * One pill per pipeline stage, labelled in Vietnamese. The pipeline reports plain labels; the strings
+ * and the duration format are the screen's business, so no pipeline type reaches the screen.
+ */
+@Composable
+private fun stageTimingRows(timings: List<StageTiming>): List<StageTimingRow> = timings.map { timing ->
+    StageTimingRow(
+        label = when (timing.label) {
+            "probe" -> stringResource(R.string.stage_probe)
+            "preview" -> stringResource(R.string.stage_preview)
+            "detect" -> stringResource(R.string.stage_detect)
+            "ocr" -> stringResource(R.string.stage_ocr)
+            "translate" -> stringResource(R.string.stage_translate)
+            "render" -> stringResource(R.string.stage_render)
+            else -> timing.label
+        },
+        value = formatStageTime(timing.elapsedMs),
+    )
+}

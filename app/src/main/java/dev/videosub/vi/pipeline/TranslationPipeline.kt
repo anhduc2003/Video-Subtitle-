@@ -75,6 +75,7 @@ private class ProgressThrottle(
     private var lastDetail: String? = null
     private var lastEmitMs = 0L
 
+    @Synchronized
     fun emit(
         stage: PipelineStage,
         fraction: Float,
@@ -115,6 +116,8 @@ class TranslationPipeline(
     private val onFailure: (PipelineStage, Throwable, VideoInfo) -> Unit = { _, _, _ -> },
     private val onJobStarted: (VideoInfo) -> Unit = {},
     private val onJobFinished: () -> Unit = {},
+    /** The stage wall clocks of a finished run: session log, and the result screen's breakdown. */
+    private val onTimings: (List<StageTiming>) -> Unit = {},
 ) {
 
     suspend fun inspect(uri: String): VideoInfo = try {
@@ -135,7 +138,18 @@ class TranslationPipeline(
         info: VideoInfo,
         onProgress: (Float) -> Unit = {},
     ): SubtitleTimeline = try {
-        detector.detect(info, onProgress, preview = true)
+        val startedAt = System.currentTimeMillis()
+        detector.detect(info, onProgress, preview = true).also { timeline ->
+            onTimings(
+                listOf(
+                    StageTiming(
+                        label = "preview",
+                        elapsedMs = System.currentTimeMillis() - startedAt,
+                        frames = timeline.analyzedFrames,
+                    ),
+                ),
+            )
+        }
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
         throw cancelled
     } catch (failure: Throwable) {
@@ -184,9 +198,12 @@ class TranslationPipeline(
         onProgress: (StageProgress) -> Unit,
     ): ProcessResult {
         val progress = ProgressThrottle(onProgress)
+        val timings = mutableListOf<StageTiming>()
         enter(PipelineStage.ANALYZING)
         progress.emit(PipelineStage.ANALYZING, 0f, force = true)
+        val probeStartedAt = System.currentTimeMillis()
         val info = inspect(request.info.uri)
+        timings += StageTiming("probe", System.currentTimeMillis() - probeStartedAt)
         // Recorded before the first frame is decoded: a run killed by the system leaves a trace.
         onJobStarted(info)
         InputLimits.problem(info, lowRamDevice())?.let { throw VideoTooLargeException(it) }
@@ -205,36 +222,47 @@ class TranslationPipeline(
             )
         }
 
+        val detectStartedAt = System.currentTimeMillis()
         val detected = detector.detect(info, onProgress = { fraction ->
             progress.emit(PipelineStage.ANALYZING, 0.6f + 0.4f * fraction.coerceIn(0f, 1f))
         })
+        val detectMs = System.currentTimeMillis() - detectStartedAt
+        timings += StageTiming("detect", detectMs, detected.analyzedFrames)
         // The band the person adjusted is the fallback when detection finds nothing at a moment.
         val timeline = detected.copy(fallbackBand = detected.fallbackBand ?: fallbackBand)
         progress.emit(PipelineStage.ANALYZING, 1f, force = true)
+        // A cue detector knows the line total before OCR starts, so the counter can move while the
+        // recogniser works instead of waiting for the last frame.
+        var cueTotal = if (timeline.cueTracks) timeline.tracks.size else 0
+        if (cueTotal > 0) request.cueProgress?.invoke(0, cueTotal)
 
         // Reading subtitles: the OCR stage crops each frame at that frame's caption box.
         enter(PipelineStage.READING_SUBTITLES)
+        val ocrStartedAt = System.currentTimeMillis()
         val ocrResult = ocr.readCues(info, timeline, detector.boxFinder(), request.script) { fraction ->
             progress.emit(PipelineStage.READING_SUBTITLES, fraction)
+            if (cueTotal > 0) {
+                val read = (fraction.coerceIn(0f, 1f) * cueTotal).roundToInt().coerceIn(0, cueTotal)
+                request.cueProgress?.invoke(read, cueTotal)
+            }
         }
+        timings += StageTiming("ocr", System.currentTimeMillis() - ocrStartedAt, ocrResult.sampledFrames)
         progress.emit(PipelineStage.READING_SUBTITLES, 1f, force = true)
         if (ocrResult.cues.isEmpty()) throw NoSubtitlesFoundException(ocrResult.sampledFrames)
-        val cueTotal = ocrResult.cues.size
-        request.cueProgress?.invoke(0, cueTotal)
+        if (cueTotal == 0) cueTotal = ocrResult.cues.size
+        request.cueProgress?.invoke(cueTotal, cueTotal)
 
         // Translating.
         enter(PipelineStage.TRANSLATING)
+        val translateStartedAt = System.currentTimeMillis()
         val runner = TranslationRunner(request.provider)
         val translatedLines = runner.translate(
             ocrResult.cues.map { it.sourceText },
             request.targetLanguage,
         ) { fraction ->
-            val read = (fraction.coerceIn(0f, 1f) * cueTotal).roundToInt().coerceIn(0, cueTotal)
-            request.cueProgress?.invoke(read, cueTotal)
-            // The processing screen shows "142/496" from this; the same numbers also go to the
-            // telemetry seam above, for when the UI passes one in.
-            progress.emit(PipelineStage.TRANSLATING, fraction, detail = "$read/$cueTotal")
+            progress.emit(PipelineStage.TRANSLATING, fraction)
         }
+        timings += StageTiming("translate", System.currentTimeMillis() - translateStartedAt)
         val cues = ocrResult.cues.mapIndexed { index, cue ->
             cue.copy(
                 translatedText = translatedLines.getOrNull(index),
@@ -248,6 +276,7 @@ class TranslationPipeline(
 
         // Rendering.
         enter(PipelineStage.RENDERING)
+        val renderStartedAt = System.currentTimeMillis()
         val rendered = renderer.render(
             RenderRequest(
                 info = info,
@@ -260,10 +289,12 @@ class TranslationPipeline(
             progress.emit(PipelineStage.RENDERING, fraction)
         }
 
+        timings += StageTiming("render", System.currentTimeMillis() - renderStartedAt)
         val published = publisher.publish(rendered.filePath, outputName(info))
         onJobFinished()
         progress.emit(PipelineStage.RENDERING, 1f, force = true)
-        return ProcessResult(info, fallbackBand, cues, rendered, published)
+        onTimings(timings)
+        return ProcessResult(info, fallbackBand, cues, rendered, published, timings.toList())
     }
 
     private fun outputName(info: VideoInfo): String {

@@ -67,9 +67,11 @@ class AppContainer(context: Context) {
     )
     val bands = BandStore(appContext)
 
-    private val ocr = MlKitSubtitleOcr(appContext, { lowRam }) { message ->
-        sessionLog.note("ocr", message)
-    }
+    private val ocr = MlKitSubtitleOcr(
+        context = appContext,
+        lowRamDevice = { lowRam },
+        onNote = { message -> sessionLog.note("ocr", message) },
+    )
 
     /** Scripts offered in the review screen: auto-guess plus every bundled recogniser. */
     val scripts: List<OcrScript> = listOf(OcrScript.AUTO) + ocr.supportedScripts
@@ -108,6 +110,15 @@ class AppContainer(context: Context) {
             sessionLog.note("pipeline", "job started for ${info.width}x${info.height} ${info.durationMs} ms")
         },
         onJobFinished = { journal.finish() },
+        onTimings = { timings ->
+            sessionLog.note(
+                "timings",
+                timings.joinToString(", ") { timing ->
+                    val frames = if (timing.frames > 0) " (${timing.frames} frames)" else ""
+                    "${timing.label} ${timing.elapsedMs} ms$frames"
+                },
+            )
+        },
     )
 
     fun createProvider(current: AppSettings): TranslationProvider = registry.create(

@@ -177,6 +177,14 @@ data class SubtitleTimeline(
     val tracks: List<SubtitleTrack> = emptyList(),
     val fallbackBand: SubtitleBand? = null,
     val confidence: Float = 0f,
+    /**
+     * True when [tracks] are complete cue segments — each one is a caption that was on screen for a
+     * stretch of time — rather than sparse observations from a band scan. The OCR stage reads one
+     * frame per track when this is true, and falls back to its own frame scan when it is not.
+     */
+    val cueTracks: Boolean = false,
+    /** Frames the detector actually decoded for this timeline, for the run's timing breakdown. */
+    val analyzedFrames: Int = 0,
 ) {
     fun boxAt(timeMs: Long): SubtitleBox? = tracks
         .firstOrNull { timeMs >= it.startMs && timeMs < it.endMs }
@@ -258,6 +266,19 @@ data class PublishedVideo(
     val sizeBytes: Long,
 )
 
+/**
+ * Wall clock for one stage of a run. The person feels the sum, so the app shows the parts: where a
+ * minute went is a fact, not a guess.
+ *
+ * @property label `probe`, `preview`, `detect`, `ocr`, `translate` or `render`.
+ * @property frames frames decoded for this stage, 0 for stages that do not decode video.
+ */
+data class StageTiming(
+    val label: String,
+    val elapsedMs: Long,
+    val frames: Int = 0,
+)
+
 /** The outcome of a full run: what was read, what it became, and where it was saved. */
 data class ProcessResult(
     val info: VideoInfo,
@@ -265,4 +286,5 @@ data class ProcessResult(
     val cues: List<Cue>,
     val rendered: RenderedVideo,
     val published: PublishedVideo,
+    val timings: List<StageTiming> = emptyList(),
 )

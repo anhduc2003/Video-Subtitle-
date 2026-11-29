@@ -7,6 +7,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import java.io.Closeable
+import kotlin.math.roundToInt
 
 /**
  * Decodes upright frames from a video for the frame-sampling stages (`detect`, `ocr`).
@@ -21,6 +22,14 @@ class VideoFrameSource(
 ) : Closeable {
 
     private var retriever: MediaMetadataRetriever? = null
+
+    /** Frames this source actually produced; the run's timing breakdown reports it. */
+    var decodedFrames: Int = 0
+        private set
+
+    /** Samples the decoder could not produce (a seek past the end, a damaged region). */
+    var skippedFrames: Int = 0
+        private set
 
     private fun retriever(): MediaMetadataRetriever {
         retriever?.let { return it }
@@ -47,22 +56,44 @@ class VideoFrameSource(
         }
     }
 
-    /** Returns the frame at [timeMs], scaled to at most [targetWidth] px wide before rotation. */
+    /**
+     * Returns the frame at [timeMs], scaled to at most [targetWidth] px wide before rotation.
+     *
+     * On API 28+ a frame the size of the requested width is fetched by index rather than by seeking
+     * to a timestamp: `getFrameAtIndex` walks the stream in presentation order, which is what makes a
+     * sampling pass that reads the video front to back feel fast instead of endless. Timestamp
+     * seeking stays for everything else — a source far larger than the sampled width (a 4K file
+     * would be decoded huge only to be thrown away), a missing frame rate, and API 26–27.
+     */
     fun frameAt(timeMs: Long, targetWidth: Int? = null): Bitmap? = try {
         frameAtOrThrow(timeMs, targetWidth)?.takeIf { it.width > 0 && it.height > 0 }
+            ?.also { decodedFrames++ }
+            ?: run {
+                skippedFrames++
+                null
+            }
     } catch (e: Exception) {
         // A damaged file, an unsupported codec or a decoder that died: report "no frame" and let the
         // caller skip this sample rather than taking the whole run down.
+        skippedFrames++
         reset()
         null
     } catch (e: OutOfMemoryError) {
         // Decoding at a smaller width is the caller's next attempt; here, free what we can.
+        skippedFrames++
         reset()
         null
     }
 
     private fun frameAtOrThrow(timeMs: Long, targetWidth: Int?): Bitmap? {
         val source = retriever()
+        if (canReadByIndex(targetWidth)) {
+            val index = ((timeMs / 1000.0) * info.frameRate).roundToInt().coerceAtLeast(0)
+            val byIndex = runCatching { source.getFrameAtIndex(index) }.getOrNull()
+            if (byIndex != null) {
+                return upright(scaleToWidth(byIndex, targetWidth!!))
+            }
+        }
         val raw = try {
             if (targetWidth != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                 val scaledWidth = targetWidth.coerceAtLeast(16)
@@ -84,6 +115,27 @@ class VideoFrameSource(
             source.getFrameAtTime(timeMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST)
         } ?: return null
         return upright(raw)
+    }
+
+    /**
+     * Index access is only a win when the decoded frame is close to the size we sample at: the
+     * retriever hands back the coded frame, and scaling a 4K bitmap down costs more than a seek with
+     * `getScaledFrameAtTime`. It also needs a plausible constant frame rate to map a timestamp onto a
+     * frame index.
+     */
+    private fun canReadByIndex(targetWidth: Int?): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            targetWidth != null &&
+            info.frameRate in 1f..240f &&
+            info.codedWidth <= (targetWidth * INDEX_READ_MAX_RATIO).toInt()
+
+    private fun scaleToWidth(bitmap: Bitmap, targetWidth: Int): Bitmap {
+        if (bitmap.width <= targetWidth) return bitmap
+        val scale = targetWidth.toFloat() / bitmap.width
+        val height = (bitmap.height * scale).roundToInt().coerceAtLeast(16)
+        val scaled = Bitmap.createScaledBitmap(bitmap, targetWidth, height, true)
+        if (scaled !== bitmap) bitmap.recycle()
+        return scaled
     }
 
     private fun upright(bitmap: Bitmap): Bitmap {
@@ -140,5 +192,10 @@ class VideoFrameSource(
 
     override fun close() {
         reset()
+    }
+
+    private companion object {
+        /** A source wider than this multiple of the sampled width is cheaper to seek-and-scale. */
+        const val INDEX_READ_MAX_RATIO = 1.6f
     }
 }

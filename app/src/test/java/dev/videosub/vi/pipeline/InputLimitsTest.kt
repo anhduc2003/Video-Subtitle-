@@ -54,12 +54,20 @@ class InputLimitsTest {
         val full = InputLimits.samplePlan(667_566, lowRamDevice = false)
         assertEquals(4.0, full.fps, 0.0001)
         assertEquals(6000, full.maxSamples)
-        assertEquals(960, full.decodeWidth)
+        assertEquals(720, full.decodeWidth)
 
         val low = InputLimits.samplePlan(667_566, lowRamDevice = true)
         assertEquals(3.0, low.fps, 0.0001)
         assertEquals(2400, low.maxSamples)
-        assertEquals(720, low.decodeWidth)
+        assertEquals(540, low.decodeWidth)
+    }
+
+    @Test
+    fun `detection analyses smaller frames than OCR reads`() {
+        // Measured on the sample: 480 px holds the cue count, 384 px starts losing cues.
+        assertEquals(480, InputLimits.detectionWidth(lowRamDevice = false))
+        assertEquals(360, InputLimits.detectionWidth(lowRamDevice = true))
+        assertTrue(InputLimits.detectionWidth(false) < InputLimits.samplePlan(667_566, false).decodeWidth)
     }
 
     @Test

@@ -63,8 +63,9 @@ class LibrarySubtitleDetector(
         val durationSeconds = info.durationMs / 1000.0
         val sampleCount = minOf(plan.maxSamples, (durationSeconds * plan.fps).toInt() + 1)
             .coerceAtLeast(1)
+        val analysisWidth = InputLimits.detectionWidth(lowRamDevice())
         onNote("detect: library scan, $sampleCount samples at ${"%.2f".format(plan.fps)} fps, " +
-            "decode width ${plan.decodeWidth}")
+            "analysis width $analysisWidth")
 
         val tracker = SubtitleTracker(
             TrackerConfig(
@@ -83,7 +84,7 @@ class LibrarySubtitleDetector(
             for (index in 0 until sampleCount) {
                 currentCoroutineContext().ensureActive()
                 val timeMs = minOf(info.durationMs, intervalMs / 2 + index * intervalMs)
-                val frame = source.frameAt(timeMs, targetWidth = plan.decodeWidth)
+                val frame = source.frameAt(timeMs, targetWidth = analysisWidth)
                 if (frame != null) {
                     try {
                         if (frameWidth == 0) {
@@ -112,7 +113,7 @@ class LibrarySubtitleDetector(
         )
         if (cues.isEmpty() || frameWidth <= 0 || frameHeight <= 0) return SubtitleTimeline()
 
-        return timeline(cues, frameWidth, frameHeight, session.textFrameRatio)
+        return timeline(cues, frameWidth, frameHeight, session.textFrameRatio, session)
     }
 
     private fun timeline(
@@ -120,6 +121,7 @@ class LibrarySubtitleDetector(
         width: Int,
         height: Int,
         confidence: Float,
+        session: dev.videosub.detect.SessionStats,
     ): SubtitleTimeline {
         fun normalized(box: Box): SubtitleBox = SubtitleBox(
             left = box.left.toFloat() / width,
@@ -139,6 +141,10 @@ class LibrarySubtitleDetector(
             tracks = tracks,
             fallbackBand = medianBand(cues, width, height, confidence),
             confidence = confidence,
+            // These tracks are complete cue windows, so OCR reads one frame per cue instead of
+            // scanning every sampled frame again.
+            cueTracks = true,
+            analyzedFrames = session.framesAnalyzed.toInt(),
         )
     }
 

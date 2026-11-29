@@ -49,6 +49,7 @@ import dev.videosub.vi.ui.components.AppCard
 import dev.videosub.vi.ui.components.Eyebrow
 import dev.videosub.vi.ui.components.GlowCard
 import dev.videosub.vi.ui.components.IconBubble
+import dev.videosub.vi.ui.components.MetaPill
 import dev.videosub.vi.ui.components.SecondaryButton
 import dev.videosub.vi.ui.components.SectionHeader
 import dev.videosub.vi.ui.model.CrashNotice
@@ -210,17 +211,7 @@ private fun PickCard(onClick: () -> Unit) {
 
 /** A small pill that says what the app does, instead of an abstract graphic. */
 @Composable
-private fun CapabilityChip(label: String) {
-    val colors = LocalAppColors.current
-    Box(
-        modifier = Modifier
-            .clip(VShape.chip)
-            .background(colors.surfaceRaised)
-            .padding(horizontal = 9.dp, vertical = 5.dp),
-    ) {
-        Text(text = label, style = VType.caption, color = colors.textSecondary, maxLines = 1)
-    }
-}
+private fun CapabilityChip(label: String) = MetaPill(label)
 
 /** Two lines of caption, one highlighted: the product in one glyph. */
 @Composable

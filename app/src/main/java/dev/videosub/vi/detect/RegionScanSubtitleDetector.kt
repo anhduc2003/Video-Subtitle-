@@ -59,7 +59,14 @@ class RegionScanSubtitleDetector(
         if (info.durationMs <= 0L) return@withContext SubtitleTimeline()
         onNote("detect: opening retriever for ${info.width}x${info.height}, ${info.durationMs} ms")
 
-        val sampleCount = SAMPLE_FRAMES.coerceAtMost((info.durationMs / 2000L).toInt().coerceAtLeast(6))
+        val sampleCount = if (preview) {
+            PREVIEW_FRAMES.coerceAtMost((info.durationMs / 2000L).toInt().coerceAtLeast(MIN_PREVIEW_SAMPLES))
+        } else {
+            SAMPLE_FRAMES.coerceAtMost((info.durationMs / 2000L).toInt().coerceAtLeast(6))
+        }
+        val analysisWidth = if (preview) PREVIEW_WIDTH else ANALYSIS_WIDTH
+        onNote("detect: " + if (preview) "preview scan, $sampleCount samples at $analysisWidth px" else "band scan")
+        var sampleTimesRead = 0
         val observations = mutableListOf<CueBox>()
         val confidences = mutableListOf<Float>()
         val histogram = IntArray(HISTOGRAM_SIZE)
@@ -71,7 +78,7 @@ class RegionScanSubtitleDetector(
             times.forEachIndexed { index, timeMs ->
                 ensureActive()
                 if (index == 0) onNote("detect: decoding first frame at ${timeMs} ms")
-                val frame = source.frameAt(timeMs, targetWidth = ANALYSIS_WIDTH)
+                val frame = source.frameAt(timeMs, targetWidth = analysisWidth)
                 if (frame != null) {
                     try {
                         if (frameHeight == 0) frameHeight = frame.height
@@ -102,11 +109,23 @@ class RegionScanSubtitleDetector(
                     }
                 }
                 onProgress((index + 1).toFloat() / times.size.coerceAtLeast(1))
+
+                // The review screen only needs where the captions roughly are. Once three samples in a
+                // row agree, the remaining decodes buy nothing, and the person is waiting.
+                if (preview && observations.size >= STABLE_PREVIEW_SAMPLES &&
+                    scheduleStable(observations, STABLE_PREVIEW_SAMPLES)
+                ) {
+                    onNote("detect: preview stopped after ${index + 1}/$sampleCount samples, band is stable")
+                    sampleTimesRead = index + 1
+                    return@use
+                }
             }
         }
-        onNote("detect: ${observations.size}/$sampleCount frames had a caption band")
+        onNote("detect: ${observations.size}/$sampleTimesRead frames had a caption band")
 
-        if (observations.isEmpty() || frameHeight == 0) return@withContext SubtitleTimeline()
+        if (observations.isEmpty() || frameHeight == 0) {
+            return@withContext SubtitleTimeline(analyzedFrames = sampleTimesRead)
+        }
 
         val confidence = confidences.average().toFloat()
         val band = medianBand(observations, histogram, histogramTotal, frameHeight, confidence)
@@ -119,7 +138,21 @@ class RegionScanSubtitleDetector(
             tracks = buildTracks(observations, info.durationMs),
             fallbackBand = band,
             confidence = confidence,
+            cueTracks = false,
+            analyzedFrames = sampleTimesRead,
         )
+    }
+
+    /** True when the last [count] observations agree on where the caption is. */
+    private fun scheduleStable(observations: List<CueBox>, count: Int): Boolean {
+        if (observations.size < count) return false
+        val recent = observations.takeLast(count)
+        val first = recent.first().box
+        return recent.all { entry ->
+            entry.box.verticalOverlap(first) >= STABLE_PREVIEW_OVERLAP &&
+                kotlin.math.abs(entry.box.top - first.top) <= STABLE_PREVIEW_DRIFT &&
+                kotlin.math.abs(entry.box.bottom - first.bottom) <= STABLE_PREVIEW_DRIFT
+        }
     }
 
     private fun buildTracks(observations: List<CueBox>, durationMs: Long): List<SubtitleTrack> {
@@ -204,6 +237,14 @@ class RegionScanSubtitleDetector(
     private companion object {
         const val SAMPLE_FRAMES = 40
         const val ANALYSIS_WIDTH = 360
+
+        /** The review screen's scan: few, small frames, and it stops as soon as the band settles. */
+        const val PREVIEW_FRAMES = 24
+        const val PREVIEW_WIDTH = 288
+        const val MIN_PREVIEW_SAMPLES = 8
+        const val STABLE_PREVIEW_SAMPLES = 3
+        const val STABLE_PREVIEW_OVERLAP = 0.9f
+        const val STABLE_PREVIEW_DRIFT = 0.015f
         const val HORIZONTAL_MARGIN = 0.01f
         const val TRACK_OVERLAP = 0.6f
         const val PRIOR_OVERLAP = 0.2f
