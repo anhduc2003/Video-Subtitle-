@@ -15,6 +15,9 @@ val translateLibrary = rootProject.file("libs/translate/build.gradle.kts")
 val hasDetectLibrary = detectLibrary.isFile
 val hasTranslateLibrary = translateLibrary.isFile
 
+// Where the screenshot tests write: one PNG per screen state and theme.
+val screenshotsDir = layout.buildDirectory.dir("renders/VIDE-6").get().asFile
+
 android {
     namespace = "dev.videosub.vi"
     compileSdk = 35
@@ -65,7 +68,13 @@ android {
     }
 
     testOptions {
+        unitTests.all {
+            it.maxHeapSize = "2g"
+            it.systemProperty("renders.dir", screenshotsDir.absolutePath)
+        }
         unitTests.isReturnDefaultValues = true
+        // JVM screenshot tests (Robolectric + Roborazzi) need the merged manifest and resources.
+        unitTests.isIncludeAndroidResources = true
     }
 
     // One adapter at a time: the library-backed file when its library is present, the null-returning
@@ -76,7 +85,14 @@ android {
             java.srcDir(if (hasTranslateLibrary) "src/library/translate" else "src/library/translate-stub")
         }
     }
+}
 
+// The screenshot and layout-audit tests host a ComponentActivity from ui-test-manifest, which only
+// exists in the debug variant. Running them twice buys nothing and would fail in release.
+tasks.withType<Test>().configureEach {
+    if (name.contains("Release")) {
+        filter { excludeTestsMatching("dev.videosub.vi.ui.*") }
+    }
 }
 
 kotlin {
@@ -119,6 +135,13 @@ dependencies {
     // repository's `libs/<name>` when the directory exists.
     if (hasDetectLibrary) implementation("dev.videosub:detect:0.1.0")
     if (hasTranslateLibrary) implementation("dev.videosub:translate:0.1.0")
+
+    // Screenshot tests: the real Compose tree rendered to PNG on the JVM by Robolectric's native
+    // graphics, captured by Roborazzi. No device, no emulator, runs inside `./gradlew test`.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
