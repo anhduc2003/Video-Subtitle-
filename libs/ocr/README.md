@@ -36,7 +36,7 @@ compiles and unit-tests on a plain JVM without a native library, and the two pla
 only in which runtime artifact they link.
 
 ```bash
-./gradlew -p libs/ocr :test :jvm:test          # 70 core + 6 end-to-end, no Android SDK needed
+./gradlew -p libs/ocr :test :jvm:test          # 74 core + 11 in :jvm, no Android SDK needed
 ./gradlew -p libs/ocr test                     # adds :android, needs ANDROID_HOME like the app
 ./gradlew -p libs/ocr :android:testDebugUnitTest   # 6 resume/verification tests on the JVM
 ./gradlew -p libs/ocr :android:assembleRelease [-PocrRuntime=full]
