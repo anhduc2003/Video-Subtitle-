@@ -19,6 +19,14 @@ android {
         versionName = "0.1.0"
     }
 
+    // ML Kit ships native libraries per ABI; 64-bit phones are the target and 32-bit still matters
+    // for older hardware, but the x86 emulator libraries only bloat the phase-1 APK.
+    defaultConfig {
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
