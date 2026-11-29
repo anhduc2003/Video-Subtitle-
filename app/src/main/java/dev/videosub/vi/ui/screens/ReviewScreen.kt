@@ -36,7 +36,6 @@ import dev.videosub.vi.ui.components.AppCard
 import dev.videosub.vi.ui.components.AppTopBar
 import dev.videosub.vi.ui.components.BandOverlay
 import dev.videosub.vi.ui.components.BottomSheet
-import dev.videosub.vi.ui.components.ChipRow
 import dev.videosub.vi.ui.components.ChoiceChip
 import dev.videosub.vi.ui.components.Hairline
 import dev.videosub.vi.ui.components.LabeledBlock
@@ -182,17 +181,20 @@ fun ReviewScreen(
                     Spacer(Modifier.height(1.dp))
                 }
                 Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth()) {
-                    ChipRow(
-                        modifier = Modifier.padding(start = 16.dp),
-                    ) {
-                        data.languages.forEach { language ->
-                            ChoiceChip(
-                                label = language.label,
-                                selected = language.id == data.selectedLanguageId,
-                                onClick = { onLanguageChange(language.id) },
-                            )
-                        }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    data.languages.forEach { language ->
+                        ChoiceChip(
+                            label = language.label,
+                            selected = language.id == data.selectedLanguageId,
+                            onClick = { onLanguageChange(language.id) },
+                            dense = true,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
 
@@ -256,6 +258,31 @@ fun ReviewScreen(
                                     .padding(start = 14.dp),
                             )
                         }
+                    }
+                }
+
+                if (data.coverage != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Box(
+                            Modifier
+                                .padding(top = 6.dp)
+                                .size(5.dp)
+                                .clip(VShape.chip)
+                                .background(colors.success),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = data.coverage,
+                            style = VType.caption,
+                            color = colors.textSecondary,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
 

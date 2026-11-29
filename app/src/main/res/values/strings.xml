@@ -18,6 +18,12 @@
     <string name="home_crash_share">Chia sẻ log</string>
 
     <!-- Pick -->
+    <string name="home_capability_ocr">Đọc chữ trên máy</string>
+    <string name="home_capability_offline">Dịch offline</string>
+    <string name="home_capability_sync">Ghép đúng chỗ</string>
+    <string name="coverage_found">Thấy phụ đề trong %1$d đoạn · %2$s – %3$s</string>
+    <string name="cue_list_title">Lời thoại đã dịch</string>
+    <string name="cue_list_count">%1$d câu</string>
     <string name="pick_cta">Chọn video</string>
     <string name="pick_cta_hint">Từ thư viện hoặc tệp trong máy</string>
     <string name="preparing_video">Đang đọc video</string>

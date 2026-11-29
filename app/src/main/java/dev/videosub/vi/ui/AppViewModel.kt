@@ -25,6 +25,7 @@ import dev.videosub.vi.pipeline.ProcessRequest
 import dev.videosub.vi.pipeline.ProcessResult
 import dev.videosub.vi.pipeline.SubtitleBand
 import dev.videosub.vi.pipeline.SubtitleBox
+import dev.videosub.vi.pipeline.SubtitleTimeline
 import dev.videosub.vi.pipeline.UnsupportedVideoException
 import dev.videosub.vi.pipeline.VideoFrameSource
 import dev.videosub.vi.pipeline.VideoInfo
@@ -146,6 +147,17 @@ class AppViewModel(private val container: AppContainer) : ViewModel(), Processin
             band = band,
             detecting = false,
             autoBandFailed = detected == null,
+            coverage = timeline?.toCoverage(),
+        )
+    }
+
+    private fun SubtitleTimeline.toCoverage(): Coverage? {
+        val runs = tracks.filter { it.boxes.isNotEmpty() }
+        if (runs.isEmpty()) return null
+        return Coverage(
+            captionRuns = runs.size,
+            firstMs = runs.minOf { it.startMs },
+            lastMs = runs.maxOf { it.endMs },
         )
     }
 
@@ -279,6 +291,25 @@ class AppViewModel(private val container: AppContainer) : ViewModel(), Processin
         }
     }
 
+    /**
+     * The cue list on the result screen is the quality check: tapping a line moves the comparison
+     * above it to that moment, so the person never has to watch eleven minutes to trust the export.
+     */
+    fun selectCue(index: Int) {
+        val state = _screen.value as? ScreenState.Result ?: return
+        val cue = state.result.cues.getOrNull(index) ?: return
+        _screen.value = state.copy(selectedCue = index)
+        launchIo {
+            val atMs = cue.startMs + minOf(400L, cue.durationMs / 2)
+            val (before, after) = withContext(Dispatchers.IO) {
+                framePairAt(state.result, settings.value.maskStyle, atMs)
+            }
+            val current = _screen.value as? ScreenState.Result ?: return@launchIo
+            if (current.result != state.result || current.selectedCue != index) return@launchIo
+            _screen.value = current.copy(before = before, after = after)
+        }
+    }
+
     fun replay(video: RecentVideo) {
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(Uri.parse(video.publishedUri), "video/mp4")
@@ -394,10 +425,20 @@ class AppViewModel(private val container: AppContainer) : ViewModel(), Processin
      * with the translated line painted by the renderer's own painter — so what the screen compares is
      * the export's actual output, not a mock-up of it.
      */
-    private fun buildResultFrames(result: ProcessResult, maskStyle: MaskStyle): Pair<Bitmap?, Bitmap?> {
-        val cue = result.cues.cuesWithText()
-        val atMs = cue?.let { it.startMs + minOf(400L, it.durationMs / 2) }
-            ?: (result.info.durationMs * 0.12).toLong().coerceAtLeast(500L)
+    private fun buildResultFrames(result: ProcessResult, maskStyle: MaskStyle): Pair<Bitmap?, Bitmap?> =
+        framePairAt(result, maskStyle, result.previewTimeMs())
+
+    private fun ProcessResult.previewTimeMs(): Long {
+        val cue = cues.cuesWithText()
+        return cue?.let { it.startMs + minOf(400L, it.durationMs / 2) }
+            ?: (info.durationMs * 0.12).toLong().coerceAtLeast(500L)
+    }
+
+    private fun framePairAt(
+        result: ProcessResult,
+        maskStyle: MaskStyle,
+        atMs: Long,
+    ): Pair<Bitmap?, Bitmap?> {
         val before = runCatching {
             VideoFrameSource(container.context, result.info).use { source ->
                 source.frameAt(atMs, targetWidth = PREVIEW_WIDTH)

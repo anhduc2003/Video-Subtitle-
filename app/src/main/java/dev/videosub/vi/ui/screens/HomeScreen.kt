@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -156,6 +158,7 @@ fun HomeScreen(
 }
 
 /** The one big target: the title, the reason to press it, and the app's own subtitle-line motif. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PickCard(onClick: () -> Unit) {
     val colors = LocalAppColors.current
@@ -176,8 +179,15 @@ private fun PickCard(onClick: () -> Unit) {
                     style = VType.caption,
                     color = colors.textMuted,
                 )
-                Spacer(Modifier.height(16.dp))
-                SubtitleLines(width = 96.dp)
+                Spacer(Modifier.height(14.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    CapabilityChip(stringResource(R.string.home_capability_ocr))
+                    CapabilityChip(stringResource(R.string.home_capability_offline))
+                    CapabilityChip(stringResource(R.string.home_capability_sync))
+                }
             }
             Spacer(Modifier.width(14.dp))
             Box(
@@ -195,6 +205,20 @@ private fun PickCard(onClick: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+/** A small pill that says what the app does, instead of an abstract graphic. */
+@Composable
+private fun CapabilityChip(label: String) {
+    val colors = LocalAppColors.current
+    Box(
+        modifier = Modifier
+            .clip(VShape.chip)
+            .background(colors.surfaceRaised)
+            .padding(horizontal = 9.dp, vertical = 5.dp),
+    ) {
+        Text(text = label, style = VType.caption, color = colors.textSecondary, maxLines = 1)
     }
 }
 

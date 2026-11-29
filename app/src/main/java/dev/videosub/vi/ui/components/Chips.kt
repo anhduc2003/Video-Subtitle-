@@ -41,12 +41,13 @@ fun ChoiceChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    dense: Boolean = false,
 ) {
     val colors = LocalAppColors.current
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
-            .height(36.dp)
+            .height(if (dense) 32.dp else 36.dp)
             .clip(VShape.chip)
             .background(if (selected) colors.accentSoft else colors.surface)
             .border(
@@ -55,14 +56,21 @@ fun ChoiceChip(
                 shape = VShape.chip,
             )
             .clickable(interactionSource = interaction, indication = ripple(color = colors.accent), onClick = onClick)
-            .padding(horizontal = 15.dp),
+            .padding(horizontal = if (dense) 6.dp else 15.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            style = if (selected) VType.buttonSmall else VType.label,
+            style = when {
+                dense && selected -> VType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                dense -> VType.caption
+                selected -> VType.buttonSmall
+                else -> VType.label
+            },
             color = if (selected) colors.accentInk else colors.textSecondary,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
 }

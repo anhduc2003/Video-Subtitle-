@@ -22,6 +22,7 @@ sealed interface ScreenState {
         val script: OcrScript = OcrScript.AUTO,
         val autoBandFailed: Boolean = false,
         val problem: ReviewProblem? = null,
+        val coverage: Coverage? = null,
     ) : ScreenState
 
     data class Processing(
@@ -38,6 +39,7 @@ sealed interface ScreenState {
         val result: ProcessResult,
         val before: Bitmap? = null,
         val after: Bitmap? = null,
+        val selectedCue: Int = 0,
     ) : ScreenState
 
     /** The render stage failed: the flow ends on the result screen, in its error state. */
@@ -49,6 +51,9 @@ sealed interface ScreenState {
 
     data class Failed(val failure: LoadFailure) : ScreenState
 }
+
+/** How much of the file the detector actually found captions in. */
+data class Coverage(val captionRuns: Int, val firstMs: Long, val lastMs: Long)
 
 /** Why a chosen file never reached the review screen. */
 enum class LoadFailure { UNREADABLE, NO_VIDEO_TRACK, UNSUPPORTED_CODEC, EMPTY, NO_ACCESS, UNKNOWN }

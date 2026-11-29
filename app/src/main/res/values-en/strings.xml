@@ -18,6 +18,12 @@
     <string name="home_crash_share">Share log</string>
 
     <!-- Pick -->
+    <string name="home_capability_ocr">On-device OCR</string>
+    <string name="home_capability_offline">Offline translation</string>
+    <string name="home_capability_sync">Synced in place</string>
+    <string name="coverage_found">%1$d caption runs · %2$s – %3$s</string>
+    <string name="cue_list_title">Translated lines</string>
+    <string name="cue_list_count">%1$d lines</string>
     <string name="pick_cta">Choose a video</string>
     <string name="pick_cta_hint">From your gallery or a file</string>
     <string name="preparing_video">Reading the video</string>

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import dev.videosub.vi.ui.model.BandState
 import dev.videosub.vi.ui.model.Choice
 import dev.videosub.vi.ui.model.CrashNotice
+import dev.videosub.vi.ui.model.CueRow
 import dev.videosub.vi.ui.model.FailureData
 import dev.videosub.vi.ui.model.HomeData
 import dev.videosub.vi.ui.model.ProcessingData
@@ -235,6 +236,16 @@ private fun resultData() = ResultData(
     cueCount = 424,
     savedLabel = "Đã lưu vào Thư viện",
     primaryLabel = "Mở video",
+    selectedCue = 2,
+    cues = listOf(
+        CueRow(0, "0:14", "Khi mặt trời lặn, thành phố bắt đầu thở."),
+        CueRow(1, "0:19", "Mình đứng ở đây đã ba tiếng rồi."),
+        CueRow(2, "0:24", "Mọi người thường hỏi mình quay bằng gì."),
+        CueRow(3, "0:31", "Chỉ là một chiếc điện thoại cũ thôi."),
+        CueRow(4, "0:36", "Nhưng ánh sáng lúc này thì không mua được."),
+        CueRow(5, "0:42", "Bạn cứ đợi thêm mười phút nữa nhé."),
+        CueRow(6, "0:51", "Đêm nay chắc sẽ có sương."),
+    ),
 )
 
 private fun failureResult() = ResultData(

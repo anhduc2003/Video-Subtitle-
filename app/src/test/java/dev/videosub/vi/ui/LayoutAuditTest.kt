@@ -82,13 +82,14 @@ class LayoutAuditTest {
             val labels = root.mapNotNull { node ->
                 val texts = node.config.getOrNull(SemanticsProperties.Text) ?: return@mapNotNull null
                 val joined = texts.joinToString(" ") { annotated -> annotated.text }
-                if (joined.isBlank()) null else Label(joined, node.boundsInRoot)
+                if (joined.isBlank()) null else Label(joined, node.boundsInRoot, node)
             }
 
             seenLabels += labels.map { it.text }
             labels.forEach { label ->
                 val text = label.text
                 val bounds = label.bounds
+                val node = label.node
                 if (bounds.left < -1f || bounds.top < -1f ||
                     bounds.right > viewport.right + 1f || bounds.bottom > viewport.bottom + 1f
                 ) {
@@ -96,6 +97,20 @@ class LayoutAuditTest {
                 }
                 if (bounds.width <= 0.5f || bounds.height <= 0.5f) {
                     problems += "${fixture.name}: \"$text\" has no area ($bounds)"
+                }
+                // Compose knows whether a text was laid out wider than its slot; ask it, instead of
+                // trusting that an ellipsis was intended.
+                val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)
+                    ?.action
+                    ?.invoke(layouts)
+                layouts.forEach { layout ->
+                    // The last line's visible end is where the glyphs stop: if it is short of the
+                    // string, something was truncated, whatever the reason.
+                    val shown = layout.getLineEnd(layout.lineCount - 1, visibleEnd = true)
+                    if (shown < text.length && text !in deliberatelyEllipsized) {
+                        problems += "${fixture.name}: \"$text\" is cut short at $shown/${text.length} chars"
+                    }
                 }
             }
 
@@ -128,7 +143,14 @@ class LayoutAuditTest {
         )
     }
 
-    private data class Label(val text: String, val bounds: Rect)
+    private data class Label(
+        val text: String,
+        val bounds: Rect,
+        val node: androidx.compose.ui.semantics.SemanticsNode,
+    )
+
+    /** File names are long on purpose and end in an ellipsis; everything else must fit. */
+    private val deliberatelyEllipsized = setOf("Đêm ở Sài Gòn.mp4")
 
     private fun intersect(a: Rect, b: Rect): Float {
         val width = (minOf(a.right, b.right) - maxOf(a.left, b.left)).coerceAtLeast(0f)

@@ -216,7 +216,16 @@ fun VideoSubViApp(container: AppContainer) {
                             // so the primary action opens it. A result that arrives unpublished keeps the
                             // "save" wording.
                             primaryLabel = stringResource(R.string.open_video),
+                            cues = state.result.cues.mapIndexed { index, cue ->
+                                dev.videosub.vi.ui.model.CueRow(
+                                    index = index,
+                                    time = formatDuration(cue.startMs),
+                                    text = cue.displayText(),
+                                )
+                            },
+                            selectedCue = state.selectedCue,
                         ),
+                        onSelectCue = viewModel::selectCue,
                         onSave = viewModel::saveResult,
                         onShare = viewModel::shareResult,
                         onExportSrt = viewModel::exportSrt,
@@ -364,6 +373,14 @@ private fun reviewData(
         },
         problem = reviewProblem(state.problem),
         estimate = estimateText(state.info.durationMs),
+        coverage = state.coverage?.let { coverage ->
+            stringResource(
+                R.string.coverage_found,
+                coverage.captionRuns,
+                formatDuration(coverage.firstMs),
+                formatDuration(coverage.lastMs),
+            )
+        },
         canStart = band != null && !state.detecting,
     )
 }

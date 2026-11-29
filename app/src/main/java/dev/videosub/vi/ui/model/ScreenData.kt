@@ -44,6 +44,12 @@ enum class ReviewProblemKind { API_KEY, NO_SUBTITLES, TRANSLATION, RENDER, GENER
 
 data class ReviewProblem(val kind: ReviewProblemKind, val title: String, val message: String)
 
+data class CueRow(
+    val index: Int,
+    val time: String,
+    val text: String,
+)
+
 data class ReviewData(
     val videoName: String,
     val duration: String,
@@ -63,6 +69,8 @@ data class ReviewData(
     val problem: ReviewProblem? = null,
     val estimate: String,
     val canStart: Boolean,
+    /** What the detection pass found, so the person knows the size of what they are starting. */
+    val coverage: String? = null,
 )
 
 data class ProcessingData(
@@ -94,6 +102,9 @@ data class ResultData(
     val savedLabel: String?,
     /** "Lưu vào máy" until the file is in the gallery, then "Mở video": the same button, honest both times. */
     val primaryLabel: String = "",
+    /** Every translated line, so the person can check the work without watching the whole video. */
+    val cues: List<CueRow> = emptyList(),
+    val selectedCue: Int = 0,
     val failure: ResultFailure? = null,
 )
 

@@ -1,6 +1,7 @@
 package dev.videosub.vi.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -45,6 +48,8 @@ import androidx.compose.ui.unit.sp
 import dev.videosub.vi.R
 import dev.videosub.vi.ui.components.AppCard
 import dev.videosub.vi.ui.components.BottomSheet
+import dev.videosub.vi.ui.components.Eyebrow
+import dev.videosub.vi.ui.components.Hairline
 import dev.videosub.vi.ui.components.CompareFrame
 import dev.videosub.vi.ui.components.PrimaryButton
 import dev.videosub.vi.ui.components.QuietButton
@@ -69,6 +74,7 @@ fun ResultScreen(
     onRetry: () -> Unit,
     onStartOver: () -> Unit,
     modifier: Modifier = Modifier,
+    onSelectCue: (Int) -> Unit = {},
     showLog: Boolean = false,
 ) {
     var fraction by remember { mutableFloatStateOf(0f) }
@@ -200,7 +206,31 @@ fun ResultScreen(
                         )
                     }
                 }
-                if (data.failure == null) Spacer(Modifier.weight(1f))
+                if (data.failure == null && data.cues.isNotEmpty()) {
+                    Spacer(Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Eyebrow(text = stringResource(R.string.cue_list_title))
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = stringResource(R.string.cue_list_count, data.cueCount),
+                            style = VType.caption,
+                            color = colors.textMuted,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    CueList(
+                        cues = data.cues,
+                        selected = data.selectedCue,
+                        onSelect = onSelectCue,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                } else if (data.failure == null) {
+                    Spacer(Modifier.weight(1f))
+                }
                 if (data.failure == null) {
                     Row(Modifier.fillMaxWidth()) {
                         PrimaryButton(
@@ -283,6 +313,56 @@ fun ResultScreen(
                 )
             }
             Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+/**
+ * Every translated line, with the moment it appears. Tapping one moves the frame above to that
+ * moment: it is how a person checks the translation without watching the whole video.
+ */
+@Composable
+private fun CueList(
+    cues: List<dev.videosub.vi.ui.model.CueRow>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalAppColors.current
+    AppCard(modifier = modifier.fillMaxWidth(), padding = 0.dp) {
+        LazyColumn(Modifier.fillMaxSize()) {
+            itemsIndexed(cues) { index, cue ->
+                val active = index == selected
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (active) colors.accent.copy(alpha = 0.09f) else Color.Transparent,
+                        )
+                        .clickable { onSelect(index) }
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Text(
+                        text = cue.time,
+                        style = VType.caption,
+                        color = if (active) colors.accentInk else colors.textMuted,
+                        modifier = Modifier.width(42.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = cue.text,
+                        style = VType.body.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                        color = if (active) colors.textPrimary else colors.textSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (index != cues.lastIndex) {
+                    Hairline(modifier = Modifier.padding(start = 14.dp))
+                }
+            }
         }
     }
 }
