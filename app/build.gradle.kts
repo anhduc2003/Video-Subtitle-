@@ -14,6 +14,8 @@ val detectLibrary = rootProject.file("libs/detect/build.gradle.kts")
 val translateLibrary = rootProject.file("libs/translate/build.gradle.kts")
 val hasDetectLibrary = detectLibrary.isFile
 val hasTranslateLibrary = translateLibrary.isFile
+val ocrLibrary = rootProject.file("libs/ocr/build.gradle.kts")
+val hasOcrLibrary = ocrLibrary.isFile
 
 // Where the screenshot tests write: one PNG per screen state and theme.
 val screenshotsDir = layout.buildDirectory.dir("renders/VIDE-6").get().asFile
@@ -26,8 +28,8 @@ android {
         applicationId = "dev.videosub.vi"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.0.0-beta.2"
+        versionCode = 6
+        versionName = "1.0.0-beta.3"
     }
 
     // ML Kit ships native libraries per ABI; 64-bit phones are the target and 32-bit still matters
@@ -63,6 +65,16 @@ android {
         buildConfig = true
     }
 
+    defaultConfig {
+        // Which PP-OCR model set is bundled. `tiny` is what ships; `-PocrModelSet=small` bundles the
+        // accurate 31 MB set without touching code.
+        buildConfigField(
+            "String",
+            "OCR_MODEL_SET",
+            "\"${providers.gradleProperty("ocrModelSet").orElse("tiny").get()}\"",
+        )
+    }
+
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES")
     }
@@ -83,6 +95,7 @@ android {
         getByName("main") {
             java.srcDir(if (hasDetectLibrary) "src/library/detect" else "src/library/detect-stub")
             java.srcDir(if (hasTranslateLibrary) "src/library/translate" else "src/library/translate-stub")
+            java.srcDir(if (hasOcrLibrary) "src/library/ocr" else "src/library/ocr-stub")
         }
     }
 }
@@ -135,6 +148,8 @@ dependencies {
     // repository's `libs/<name>` when the directory exists.
     if (hasDetectLibrary) implementation("dev.videosub:detect:0.1.0")
     if (hasTranslateLibrary) implementation("dev.videosub:translate:0.1.0")
+    // PP-OCR through ONNX Runtime: the default recogniser, with ML Kit as the automatic fallback.
+    if (hasOcrLibrary) implementation("dev.videosub:ocr-android")
 
     // Screenshot tests: the real Compose tree rendered to PNG on the JVM by Robolectric's native
     // graphics, captured by Roborazzi. No device, no emulator, runs inside `./gradlew test`.

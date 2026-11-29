@@ -64,6 +64,8 @@ data class OcrResult(
     val framesWithText: Int,
     /** The script actually used, after an [OcrScript.AUTO] guess. */
     val script: OcrScript = OcrScript.LATIN,
+    /** Which recogniser read the crops: `pp-ocr-v6-tiny`, `pp-ocr-v6-small`, `mlkit`, … */
+    val engineId: String = "",
 )
 
 interface SubtitleOcr {

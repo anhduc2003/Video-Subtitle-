@@ -1,7 +1,9 @@
 package dev.videosub.vi.render
 
 import android.content.Context
+import android.media.MediaCodecList
 import android.net.Uri
+import android.os.Build
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -12,7 +14,9 @@ import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import dev.videosub.vi.pipeline.RenderRequest
 import dev.videosub.vi.pipeline.RenderedVideo
 import dev.videosub.vi.pipeline.SubtitleBox
@@ -68,10 +72,28 @@ class Media3VideoRenderer(
             .build()
 
         val completion = CompletableDeferred<Unit>()
+        // Hardware first: Media3's default factory prefers it, but a software H.264 encoder on a long
+        // video is minutes of wall clock, so the preference is explicit and the fallback is allowed
+        // only when no hardware encoder can take the job.
+        val encoderFactory = DefaultEncoderFactory.Builder(context)
+            .setEnableFallback(true)
+            .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().build())
+            .build()
+        onNote("video/avc encoders, hardware first: ${videoEncoders()}")
+        val exportStartedAt = System.currentTimeMillis()
         val transformer = Transformer.Builder(context)
             .setVideoMimeType(MimeTypes.VIDEO_H264)
+            .setEncoderFactory(encoderFactory)
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                    val exportMs = System.currentTimeMillis() - exportStartedAt
+                    val sourceMs = request.info.durationMs.coerceAtLeast(1)
+                    onNote(
+                        "export: ${"%.1f".format(exportMs / 1000.0)}s for " +
+                            "${"%.1f".format(sourceMs / 1000.0)}s of video = " +
+                            "${"%.2f".format(exportMs.toDouble() / sourceMs)}x realtime; " +
+                            "video encoder requested hardware first",
+                    )
                     completion.complete(Unit)
                 }
 
@@ -130,6 +152,28 @@ class Media3VideoRenderer(
             durationMs = request.info.durationMs,
             sizeBytes = outputFile.length(),
         )
+    }
+
+    /**
+     * The AVC encoders this device offers, hardware ones first. Android does not say which one
+     * Transformer picked; the real-time factor of the export is what proves whether it was hardware.
+     */
+    private fun videoEncoders(): List<String> {
+        val all = runCatching {
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                .filter { info -> info.isEncoder && info.supportedTypes.any { it.equals(MimeTypes.VIDEO_H264, true) } }
+        }.getOrDefault(emptyList())
+        return all
+            .sortedBy { info -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && info.isHardwareAccelerated) 0 else 1 }
+            .map { info ->
+                val kind = when {
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> ""
+                    info.isHardwareAccelerated -> " [hw]"
+                    info.isSoftwareOnly -> " [sw]"
+                    else -> ""
+                }
+                info.name + kind
+            }
     }
 
     private companion object {

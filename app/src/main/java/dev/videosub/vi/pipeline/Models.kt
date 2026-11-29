@@ -287,4 +287,6 @@ data class ProcessResult(
     val rendered: RenderedVideo,
     val published: PublishedVideo,
     val timings: List<StageTiming> = emptyList(),
+    /** The recogniser that actually read this run's crops, never a guess and never silent. */
+    val ocrEngine: String = "",
 )

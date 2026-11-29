@@ -294,7 +294,15 @@ class TranslationPipeline(
         onJobFinished()
         progress.emit(PipelineStage.RENDERING, 1f, force = true)
         onTimings(timings)
-        return ProcessResult(info, fallbackBand, cues, rendered, published, timings.toList())
+        return ProcessResult(
+            info = info,
+            band = fallbackBand,
+            cues = cues,
+            rendered = rendered,
+            published = published,
+            timings = timings.toList(),
+            ocrEngine = ocrResult.engineId,
+        )
     }
 
     private fun outputName(info: VideoInfo): String {

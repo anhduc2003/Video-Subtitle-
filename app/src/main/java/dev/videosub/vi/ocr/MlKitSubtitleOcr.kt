@@ -57,6 +57,7 @@ class MlKitSubtitleOcr(
     private val lowRamDevice: () -> Boolean = { false },
     private val onNote: (String) -> Unit = {},
     private val engine: OcrEngine = MlKitOcrEngine(onNote),
+    private val abProbe: OcrAbProbe? = null,
 ) : SubtitleOcr {
 
     override val supportedScripts: List<OcrScript> get() = engine.scripts
@@ -71,13 +72,19 @@ class MlKitSubtitleOcr(
         if (info.durationMs <= 0L) return@withContext OcrResult(emptyList(), 0, 0, script)
         onNote("recognisers available: ${engine.scripts.map { it.name }}")
         if (!engine.isAvailable) throw OcrEngineUnavailableException()
+        runCatching { engine.warmup() }
+        onNote("engine: ${engine.id}")
 
         val plan = InputLimits.samplePlan(info.durationMs, lowRamDevice())
         val cues = timeline.tracks.filter { it.boxes.isNotEmpty() && it.endMs > it.startMs }
-        if (timeline.cueTracks && cues.isNotEmpty()) {
-            readPerCue(info, cues, timeline, boxFinder, script, plan.decodeWidth, onProgress)
-        } else {
-            readBySampling(info, timeline, boxFinder, script, plan, onProgress)
+        try {
+            if (timeline.cueTracks && cues.isNotEmpty()) {
+                readPerCue(info, cues, timeline, boxFinder, script, plan.decodeWidth, onProgress)
+            } else {
+                readBySampling(info, timeline, boxFinder, script, plan, onProgress)
+            }
+        } finally {
+            abProbe?.finish()
         }
     }
 
@@ -131,6 +138,7 @@ class MlKitSubtitleOcr(
                 sampledFrames = framesRead,
                 framesWithText = cues.size,
                 script = resolvedScript,
+                engineId = engine.id,
             )
         } finally {
             sources.forEach { runCatching { it.close() } }
@@ -237,6 +245,7 @@ class MlKitSubtitleOcr(
             sampledFrames = framesRead,
             framesWithText = framesWithText,
             script = resolvedScript,
+            engineId = engine.id,
         )
     }
 
@@ -308,6 +317,8 @@ class MlKitSubtitleOcr(
         val crop = source.crop(frame, box)
         val prepared = upscale(crop)
         return try {
+            val probe = abProbe
+            if (probe != null && probe.isActive) runCatching { probe.observe(prepared, script) }
             engine.read(prepared, script, slot)
         } finally {
             if (prepared !== crop) prepared.recycle()

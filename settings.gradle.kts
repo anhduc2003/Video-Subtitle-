@@ -36,3 +36,13 @@ listOf("detect", "translate").forEach { name ->
         }
     }
 }
+
+// libs/ocr is a three-project build: the pure core, a desktop JVM module and the Android module the
+// app consumes. Only the Android module is substituted in; it carries the core and the runtime.
+if (file("libs/ocr/build.gradle.kts").isFile) {
+    includeBuild("libs/ocr") {
+        dependencySubstitution {
+            substitute(module("dev.videosub:ocr-android")).using(project(":android"))
+        }
+    }
+}

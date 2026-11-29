@@ -71,6 +71,21 @@ class InputLimitsTest {
     }
 
     @Test
+    fun `the detector plan follows the duration and keeps 4 fps while the budget allows`() {
+        // 11 minutes inside the 6000-sample budget: full rate, one sample per 250 ms.
+        assertEquals(2_671, InputLimits.detectionSampleCount(667_566, lowRamDevice = false))
+        // Low-RAM: fewer samples, still one per plan rate step.
+        assertTrue(
+            InputLimits.detectionSampleCount(667_566, lowRamDevice = true) <
+                InputLimits.detectionSampleCount(667_566, lowRamDevice = false),
+        )
+        // Beyond the budget the count saturates instead of growing with the video.
+        assertTrue(
+            InputLimits.detectionSampleCount(3L * 60 * 60 * 1000, lowRamDevice = false) <= 6_001,
+        )
+    }
+
+    @Test
     fun `a three hour film lowers the frame rate instead of sampling forever`() {
         val plan = InputLimits.samplePlan(3L * 60 * 60 * 1000, lowRamDevice = false)
         assertTrue(plan.fps < 1.0)
