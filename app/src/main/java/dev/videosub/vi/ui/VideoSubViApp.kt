@@ -331,7 +331,9 @@ private fun reviewData(
     val bandState = when {
         state.detecting -> BandState.DETECTING
         band == null -> BandState.MISSING
-        state.autoBandFailed -> BandState.MANUAL
+        // The detector found the band by itself or it did not; "did not" is a warning the person has
+        // to act on, not a neutral "you placed this".
+        state.autoBandFailed -> BandState.MISSING
         else -> BandState.DETECTED
     }
     val current = providers.firstOrNull { it.id == settings.providerId }

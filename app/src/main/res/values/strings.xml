@@ -32,7 +32,6 @@
     <string name="review_title">Kiểm tra phụ đề</string>
     <string name="band_detected">Đã khoanh đúng vùng phụ đề</string>
     <string name="band_detecting">Đang tìm vùng phụ đề…</string>
-    <string name="band_manual">Bạn đang tự đặt vùng phụ đề</string>
     <string name="band_hint">Kéo khung để di chuyển, kéo một góc để đổi kích thước.</string>
     <string name="band_missing">Không thấy chữ trong khung — kéo để bao đúng dòng phụ đề</string>
     <string name="detect_again">Tìm lại</string>

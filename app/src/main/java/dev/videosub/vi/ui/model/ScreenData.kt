@@ -38,7 +38,7 @@ data class Choice(
     val needsSetup: Boolean = false,
 )
 
-enum class BandState { DETECTED, DETECTING, MANUAL, MISSING }
+enum class BandState { DETECTED, DETECTING, MISSING }
 
 enum class ReviewProblemKind { API_KEY, NO_SUBTITLES, TRANSLATION, RENDER, GENERIC }
 

@@ -85,6 +85,20 @@ fun all(): List<Fixture> = listOf(
             onRetryDetection = {},
         )
     },
+    Fixture("review-no-subtitles") {
+        ReviewScreen(
+            data = reviewData().copy(
+                bandState = BandState.MISSING,
+                coverage = null,
+            ),
+            onBack = {},
+            onBandChange = {},
+            onLanguageChange = {},
+            onEngineChange = {},
+            onStart = {},
+            onRetryDetection = {},
+        )
+    },
     Fixture("review-sheet", overlaysContent = true) {
         ReviewScreen(
             data = reviewData(),

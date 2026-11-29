@@ -150,7 +150,6 @@ fun ReviewScreen(
                     tone = when (data.bandState) {
                         BandState.DETECTED -> StatusTone.GOOD
                         BandState.DETECTING -> StatusTone.NEUTRAL
-                        BandState.MANUAL -> StatusTone.NEUTRAL
                         BandState.MISSING -> StatusTone.WARN
                     },
                     trailing = {
@@ -377,7 +376,6 @@ fun ReviewScreen(
 private fun bandStatusText(state: BandState): String = when (state) {
     BandState.DETECTED -> stringResource(R.string.band_detected)
     BandState.DETECTING -> stringResource(R.string.band_detecting)
-    BandState.MANUAL -> stringResource(R.string.band_manual)
     BandState.MISSING -> stringResource(R.string.band_missing)
 }
 

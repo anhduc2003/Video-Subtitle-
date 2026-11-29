@@ -32,7 +32,6 @@
     <string name="review_title">Check the subtitles</string>
     <string name="band_detected">Subtitle region found</string>
     <string name="band_detecting">Looking for the subtitle region…</string>
-    <string name="band_manual">You placed the region yourself</string>
     <string name="band_hint">Drag the box to move it, drag a corner to resize it.</string>
     <string name="band_missing">No text in this box — drag it onto the subtitle line</string>
     <string name="detect_again">Find again</string>
