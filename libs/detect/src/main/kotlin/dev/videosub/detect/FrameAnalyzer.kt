@@ -547,7 +547,15 @@ internal class FrameAnalyzer(private val cfg: TrackerConfig) {
         }
     }
 
-    private fun emitSegment(idx: IntArray, from: Int, to: Int, bandY0: Int, bandY1: Int) {
+    private fun emitSegment(
+        idx: IntArray,
+        from: Int,
+        to: Int,
+        bandY0: Int,
+        bandY1: Int,
+        depth: Int = 0,
+        densityFloor: Float = 0f,
+    ) {
         var x0 = Int.MAX_VALUE
         var x1 = -1
         var yTop = Int.MAX_VALUE
@@ -573,7 +581,7 @@ internal class FrameAnalyzer(private val cfg: TrackerConfig) {
         // Thin, anti-aliased or partly dim captions produce many small fragments across a wide
         // line: that structure is itself evidence of text, so such lines get a lower ink floor.
         val manyFragments = comps >= 8 && box.width >= 100
-        val minDensity = if (area > 300 && !manyFragments) MIN_TEXT_DENSITY else 0.02f
+        val minDensity = max(densityFloor, if (area > 300 && !manyFragments) MIN_TEXT_DENSITY else 0.02f)
         val alignDev = baselineDeviation(idx, from, to, box)
         edgeBorderStats(box)
         val borderFrac = if (totalEdges > 0) borderEdges.toFloat() / totalEdges else 1f
@@ -603,6 +611,27 @@ internal class FrameAnalyzer(private val cfg: TrackerConfig) {
                     "align=${"%.1f".format(alignDev)} medH=$medianH " +
                     "score=${"%.2f".format(scoreLine(box, ink, edges, comps, alignDev))} $reason"
             )
+        }
+        if (reason == "sparse" && depth < 2 && to > from) {
+            // A sparse segment is often one glyph joined to unrelated faint pixels by a wide gap:
+            // split at the widest internal gap and re-test the halves, rather than dropping both.
+            var gapAt = -1
+            var gapMax = 0
+            var reach = cX1[idx[from]]
+            for (k in from + 1..to) {
+                val g = cX0[idx[k]] - reach
+                if (g > gapMax) {
+                    gapMax = g
+                    gapAt = k
+                }
+                if (cX1[idx[k]] > reach) reach = cX1[idx[k]]
+            }
+            val minGap = (bandY1 - bandY0 + 1) * 3 / 4
+            if (gapAt > from && gapMax >= minGap) {
+                emitSegment(idx, from, gapAt - 1, bandY0, bandY1, depth + 1, SPLIT_DENSITY)
+                emitSegment(idx, gapAt, to, bandY0, bandY1, depth + 1, SPLIT_DENSITY)
+                return
+            }
         }
         if (reason != "keep") return
         if (lineN >= MAX_LINES) return
@@ -878,11 +907,12 @@ internal class FrameAnalyzer(private val cfg: TrackerConfig) {
     companion object {
         const val MAX_LINES = 48
         const val MIN_BOX_HEIGHT_RATIO = 0.017f
+        const val SPLIT_DENSITY = 0.15f
         const val LINE_HEIGHT_FLOOR = 70f
         const val LINE_HEIGHT_RATIO = 0.12f
         const val MAX_SEGMENT_COMPONENTS = 400
         const val MAX_BLOCKS = 12
-        const val MAX_BANDS = 64
+        const val MAX_BANDS = 256
         const val SIG_COLS = 8
         const val SIG_ROWS = 4
         const val SIG_CELLS = SIG_COLS * SIG_ROWS
