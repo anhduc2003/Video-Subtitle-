@@ -110,10 +110,31 @@ class CueBuilderTest {
     }
 
     @Test
-    fun `cues shorter than 300ms are dropped`() {
-        val samples = listOf(OcrSample(1000, "Blink"))
+    fun `a caption seen in a single sample is a cue, not noise`() {
+        // "Không!" said once, at 4 fps: a 250 ms interjection is one sample, and it is dialogue.
+        val samples = listOf(OcrSample(1000, "Không!"))
+        val cue = CueBuilder.build(samples, intervalMs = 250).single()
+
+        assertEquals(875L, cue.startMs)
+        assertEquals(1125L, cue.endMs)
+        assertEquals(250L, cue.durationMs)
+    }
+
+    @Test
+    fun `two captions 300ms apart merge, because the rule is real time`() {
+        // 10 fps: half an interval of padding at each end makes the cue gap 200 ms for a 300 ms
+        // real gap, which the old cue-space constant of 200 ms read as "keep apart".
+        val samples = listOf(
+            OcrSample(0, "Hello"),
+            OcrSample(100, "Hello"),
+            OcrSample(200, ""),
+            OcrSample(300, ""),
+            OcrSample(400, "Hello there"),
+        )
         val cues = CueBuilder.build(samples, intervalMs = 100)
-        assertTrue(cues.isEmpty())
+
+        assertEquals(1, cues.size)
+        assertEquals("Hello there", cues[0].sourceText)
     }
 
     @Test
@@ -193,5 +214,18 @@ class CueBuilderTest {
         )
 
         assertEquals(2, merged.size)
+    }
+
+    @Test
+    fun `detector cues 300ms apart with the same line are one cue`() {
+        // The detector splits a line when a glyph changes for one window; 300 ms of real gap is
+        // inside the half-second rule, so the line stays whole.
+        val merged = CueBuilder.mergeSameText(
+            listOf(Cue(1_000, 2_000, "你好吗"), Cue(2_300, 3_300, "你好吗")),
+        )
+
+        assertEquals(1, merged.size)
+        assertEquals(1_000L, merged[0].startMs)
+        assertEquals(3_300L, merged[0].endMs)
     }
 }
