@@ -39,6 +39,8 @@ class OrtInference private constructor(
         }
     }
 
+    override fun metadata(key: String): String? = session.metadata.customMetadata?.get(key)
+
     override fun close() {
         session.close()
     }

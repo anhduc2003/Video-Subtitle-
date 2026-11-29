@@ -5,12 +5,16 @@ import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
  * End-to-end engine test on four real crops cut from the person's sample video, with the models
  * that ship in `libs/ocr/models`. This is the test that would have caught a wrong resize convention,
  * a wrong dictionary offset or a broken CTC decode: it asserts the actual strings.
+ *
+ * The engine is pinned to the bundled tier (`ModelPolicy.FAST`) on purpose. A machine that happens to
+ * have the downloaded accurate recogniser in its classpath must not change what this test asserts.
  *
  * The crops are in `jvm/src/test/resources/crops`; each was verified to read identically through
  * this engine, through RapidOCR in Python with the same models, and through the larger PP-OCRv6
@@ -29,7 +33,7 @@ class PpOcrCorpusTest {
 
     @Test
     fun `reads chinese subtitle crops correctly`() {
-        val engine = PpOcr(ClasspathModelSource(), EngineModels.v6Tiny, OrtInference.factory(1))
+        val engine = PpOcr(ClasspathModelSource(), EngineModels.v6Hybrid, OrtInference.factory(1), policy = ModelPolicy.FAST)
         try {
             val expected = linkedMapOf(
                 "c0000" to "你好可以跟着一起旅行吗",
@@ -51,7 +55,7 @@ class PpOcrCorpusTest {
 
     @Test
     fun `detector finds the line and not the background`() {
-        val engine = PpOcr(ClasspathModelSource(), EngineModels.v6Tiny, OrtInference.factory(1))
+        val engine = PpOcr(ClasspathModelSource(), EngineModels.v6Hybrid, OrtInference.factory(1), policy = ModelPolicy.FAST)
         try {
             val run = engine.run(cropOf("c0000"), Script.CHINESE)
             assertEquals(1, run.cropCount, "one crop in, one detected line")
@@ -70,7 +74,7 @@ class PpOcrCorpusTest {
             built++
             OrtInference.factory(1).create(bytes)
         }
-        val engine = PpOcr(ClasspathModelSource(), EngineModels.v6Tiny, counting)
+        val engine = PpOcr(ClasspathModelSource(), EngineModels.v6Hybrid, counting, policy = ModelPolicy.FAST)
         try {
             assertEquals(0, built, "nothing loads before it is used")
             engine.preload(Script.CHINESE)
@@ -87,7 +91,7 @@ class PpOcrCorpusTest {
 
     @Test
     fun `a script with no bundled recogniser fails with a clear message`() {
-        val engine = PpOcr(ClasspathModelSource(), EngineModels.v6Tiny, OrtInference.factory(1))
+        val engine = PpOcr(ClasspathModelSource(), EngineModels.v6Hybrid, OrtInference.factory(1), policy = ModelPolicy.FAST)
         try {
             val error = runCatching { engine.recognize(cropOf("c0021"), Script.KOREAN) }.exceptionOrNull()
             assertTrue(error is IllegalStateException, "expected IllegalStateException, got $error")
@@ -98,13 +102,37 @@ class PpOcrCorpusTest {
     }
 
     @Test
-    fun `model files in the repo are the ones the engine expects`() {
+    fun `the models that ship are committed and nothing else is`() {
         val modelsDir = File("models")
         if (!modelsDir.isDirectory) return // running outside the module, e.g. from the app build
-        for (spec in EngineModels.v6Tiny.scripts.values) {
+        val shipped = EngineModels.v6BundledWithAccurateUpgrade.bundled
+        assertTrue(File(modelsDir, shipped.detFile).isFile, "${shipped.detFile} should be committed")
+        for (spec in shipped.rec.values) {
             assertTrue(File(modelsDir, spec.modelFile).isFile, "${spec.modelFile} should be committed")
-            assertTrue(File(modelsDir, spec.dictFile).isFile, "${spec.dictFile} should be committed")
+            assertTrue(File(modelsDir, spec.dictFile!!).isFile, "${spec.dictFile} should be committed")
         }
-        assertTrue(File(modelsDir, EngineModels.v6Tiny.detFile).isFile)
+        // the accurate recogniser is a download, never an asset: 21 MB in every APK is not a default
+        assertFalse(File(modelsDir, "PP-OCRv6_rec_small.onnx").isFile, "rec_small must not ship inside the APK")
+    }
+
+    @Test
+    fun `the recogniser reads its dictionary from the model when no dictionary file is given`() {
+        // the shape a downloaded model arrives in: one file, dictionary inside the ONNX metadata
+        val modelOnly = EngineModels(
+            listOf(ModelTier("meta", EngineModels.v6Hybrid.bundled.detFile, mapOf(Script.CHINESE to ScriptModel("PP-OCRv6_rec_tiny.onnx", null)))),
+        )
+        val fromMetadata = PpOcr(ClasspathModelSource(), modelOnly, OrtInference.factory(1), policy = ModelPolicy.FAST)
+        val fromFile = PpOcr(ClasspathModelSource(), EngineModels.v6Hybrid, OrtInference.factory(1), policy = ModelPolicy.FAST)
+        try {
+            for (name in listOf("c0000", "c0021")) {
+                val a = fromMetadata.recognize(cropOf(name), Script.CHINESE)
+                val b = fromFile.recognize(cropOf(name), Script.CHINESE)
+                assertEquals(b.lines, a.lines, "metadata dictionary must decode identically on $name")
+                assertEquals("meta:PP-OCRv6_rec_tiny.onnx", a.modelId)
+            }
+        } finally {
+            fromMetadata.close()
+            fromFile.close()
+        }
     }
 }

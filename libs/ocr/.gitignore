@@ -3,3 +3,7 @@ build/
 local.properties
 .kotlin/
 *.hprof
+
+# Benchmark-only weights: det_tiny is committed so the "tiny" numbers in the README stay
+# reproducible, rec_small (21 MB) is fetched by tools/fetch_models.py instead.
+models-extra/PP-OCRv6_rec_small.onnx

@@ -101,30 +101,66 @@ Notes that will save a debugging session:
   packages a source directory flat. That is why `AssetModelSource` takes bare file names.
 - `:android` needs `ANDROID_HOME` (or `local.properties`) like the app itself; its `compileSdk`
   is 35.
-- Adding `libs/ocr` to the app increases the APK by the amounts in [APK cost](#apk-cost) — read that
+- Adding `libs/ocr` to the app increases the APK by the amounts in [Models and packaging](#models-and-packaging) — read that
   section before turning it on in a release build. `-PocrRuntime=mobile` is the switch that fits
   the budget; the default is the runtime the benchmark was measured on.
 - The engine and ML Kit can coexist: wrap the existing ML Kit path in `OcrEngine` and hand both to
   `OcrAbRunner` to get per-engine mean/p50/p95 from one pass over a real video.
 
-## Models
+## Models and packaging
 
-| file | size | what |
+Two tiers, both of them measured end to end. The engine picks the best one whose files are present;
+`ModelPolicy.FAST` pins the bundled one, `ModelPolicy.AUTO` (the default) takes the upgrade.
+
+| tier | detector | recogniser | where it lives | size | accuracy |
+|---|---|---|---|---|---|
+| `v6-bundled` | `PP-OCRv6_det_small.onnx` 9.93 MB | `PP-OCRv6_rec_tiny.onnx` 4.49 MB + its 27 KB dictionary | inside the APK (assets) | 14.45 MB | 3.33 % CER on 464 crops |
+| `v6-accurate` | the same detector | `PP-OCRv6_rec_small.onnx` 21.23 MB, dictionary inside the ONNX metadata | `filesDir/ocr-models/`, downloaded | 21.2 MB download | **2.50 % CER** |
+
+The bundled tier is what a fresh install with no network reads with — proven, not assumed: the three
+files extracted from a built APK, with nothing else on the model path, recognise the sample crops
+correctly. The accurate recogniser is a single file with a single SHA-256, installed by
+`ModelInstaller`, which streams to `<name>.part`, hashes while it writes, and only renames into place
+after the size and hash match. A failed, cancelled or half-copied install leaves the bundled tier
+answering exactly as before.
+
+**Measured APK cost**, not arithmetic: a throwaway app module built with and without the library,
+arm64-v8a + armeabi-v7a, `assembleRelease`, no minification.
+
+| build | APK | delta |
 |---|---|---|
-| `PP-OCRv6_det_tiny.onnx` | 1.83 MB | DB text detector, tiny |
-| `PP-OCRv6_rec_tiny.onnx` | 4.49 MB | CTC recogniser, tiny, 6 906 classes |
-| `pp-ocrv6_rec_tiny_dict.txt` | 27 KB | the tiny recogniser's dictionary, extracted from the model |
+| baseline, no OCR | 0.62 MB | — |
+| + this library, `onnxruntime-mobile:1.18.0` | **20.18 MB** | **+20.5 MB** |
+| + this library, `onnxruntime-android:1.32.0` | 72.17 MB | +71.6 MB |
 
-The accurate set (`PP-OCRv6_det_small.onnx` 9.93 MB, `PP-OCRv6_rec_small.onnx` 21.23 MB) is **not**
-committed: 31 MB of weights in git for a set nobody has shipped yet. `tools/fetch_models.py` pulls
-both sets from the versioned RapidOCR release, and `--models <dir>` points the benchmark at them:
+So the shipped configuration is **20.5 MB of APK for both ABIs, inside the 25 MB budget**, of which
+14.45 MB is models and 6.4 MB is the runtime. `-PocrRuntime=full` exists for comparison, and for the
+case where a custom minimal ONNX Runtime build is preferred later.
+
+`models/` holds only what ships. `models-extra/` holds benchmark-only weights: `det_tiny` (1.83 MB,
+committed so the "tiny" numbers stay reproducible) and `rec_small`, which is gitignored and fetched:
 
 ```bash
-python3 libs/ocr/tools/fetch_models.py --out /tmp/ocr-models --set all
+python3 libs/ocr/tools/fetch_models.py --out libs/ocr/models-extra --set small
 ```
 
-`EngineModels.v6Tiny` and `EngineModels.v6Small` in `PpOcr.kt` name the files; nothing else changes
-between them.
+### Asking the person for the download
+
+`ModelInstaller.requiredBytes` is 21 234 383 — a constant, available before anything is fetched, so
+the prompt can say "21 MB" rather than discovering it. `install()` is a suspend function: cancelling
+its coroutine aborts the transfer and deletes the partial file. `state` walks
+`Available(bytes) -> Downloading(got, total) -> Verifying -> Installed | Failed(retryable)`, and a
+`Failed` leaves the engine running on the bundled tier. Nothing here fires unless `install()` is
+called; there is no background fetch and no telemetry.
+
+### Which engine is talking
+
+Every answer carries the model that produced it — `OcrResult.modelId`, e.g.
+`v6-accurate:PP-OCRv6_rec_small.onnx` — and `OcrEngineState.Ready` carries it too, next to the
+engine id. A pipeline that switches engines silently is a bug that looks like success, so this is the
+value the session log should record per crop and the UI can show on a debug line. The preference that
+moves the default between tiers is one SharedPreferences key, `ocr.model_policy` (`AUTO` or `FAST`),
+read by `OcrSettings`: the person's device numbers can change the default without a rebuild.
 
 ## Benchmark
 
@@ -198,17 +234,17 @@ port on 47/50 and 43/50 crops, which is what says the port is faithful rather th
 Across the full 464 crops the two implementations produce identical strings on 425 of them (91.6 %);
 where they differ it is a borderline glyph, and neither is reliably the right one.
 
-## APK cost
+## Where the bytes go
 
 | piece | arm64-v8a | armeabi-v7a |
 |---|---|---|
 | `onnxruntime-android` 1.32.0 `libonnxruntime.so` | 34.75 MB | 24.69 MB |
-| `onnxruntime-mobile` 1.18.0 (reduced ops) | 4.29 MB | 3.17 MB |
-| tiny models + dictionary (assets, shared) | 6.35 MB | 6.35 MB |
+| `onnxruntime-mobile` 1.18.0 (reduced ops) | 3.56 MB | 2.57 MB |
+| bundled models + dictionary (assets, shared) | 14.45 MB | 14.45 MB |
 
-So the tiny model set costs **6.35 MB** — nothing — and **the runtime is the whole problem**: the
-full ONNX Runtime adds ~66 MB to an APK carrying arm64 + arm32, which is 2.6× the 25 MB budget.
-See the report for the options and the recommendation.
+The runtime is the whole problem, and the models are the rest of it: the full ONNX Runtime alone
+would add 71.6 MB to a two-ABI APK, which is why the shipped default is the mobile runtime at
++20.5 MB measured. See [Models and packaging](#models-and-packaging).
 
 ## Not verified
 

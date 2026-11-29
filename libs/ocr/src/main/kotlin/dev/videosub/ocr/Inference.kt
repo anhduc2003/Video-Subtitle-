@@ -17,5 +17,13 @@ class Tensor(val data: FloatArray, val dims: IntArray) {
  */
 interface Inference : AutoCloseable {
     fun run(input: FloatArray, dims: IntArray): Tensor
+
+    /**
+     * The model's embedded metadata, if the runtime exposes it. PP-OCR recognisers carry their
+     * character dictionary under the key `character`, which is why a downloaded model needs no
+     * separate dictionary file that could drift out of step with the weights.
+     */
+    fun metadata(key: String): String? = null
+
     override fun close() {}
 }
