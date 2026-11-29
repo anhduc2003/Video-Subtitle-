@@ -320,10 +320,21 @@ class PpOcr(
     }
 
     private fun missing(script: Script): IllegalStateException {
-        val tried = models.tiers.map { it.id }.joinToString(", ")
+        // Naming the absent file per tier is what separates "the user has not installed the upgrade
+        // yet" from "this build bundled a model set whose weights it never packaged" — the second
+        // one used to read as a plain missing model and cost a debugging session.
+        val detail = models.tiers.joinToString("; ") { tier ->
+            val rec = tier.rec[script]
+            if (rec == null) {
+                "${tier.id} does not serve $script"
+            } else {
+                val absent = listOfNotNull(tier.detFile, rec.modelFile, rec.dictFile).filterNot { source.exists(it) }
+                if (absent.isEmpty()) "${tier.id} has every file" else "${tier.id} lacks ${absent.joinToString(", ")}"
+            }
+        }
         return IllegalStateException(
-            "no $script model installed; tiers tried: $tried. A recogniser for this script " +
-                "has to be bundled or dropped into filesDir/ocr-models",
+            "no $script model available; tiers tried: $detail. Weights are bundled in the APK or " +
+                "dropped into filesDir/ocr-models",
         )
     }
 

@@ -4,6 +4,7 @@ import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -95,6 +96,26 @@ class ModelTierTest {
     fun `an engine with no tiers is refused at construction`() {
         val error = runCatching { EngineModels(emptyList()) }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException, "got $error")
+    }
+
+
+    @Test
+    fun `a build whose bundled set was never packaged names the file it lacks`() {
+        // det_small + rec_tiny is what the APK carries; an engine built for det_tiny finds no
+        // detector at all, and the message has to say so instead of reading as an empty install.
+        val shipped = FakeSource("PP-OCRv6_det_small.onnx", bundledRec, bundledDict)
+        val tiny = PpOcr(shipped, EngineModels.v6Tiny, InferenceFactory { FakeInference() })
+        val detError = assertFailsWith<IllegalStateException> {
+            tiny.run(RgbImage(8, 8, IntArray(64)))
+        }
+        assertTrue("PP-OCRv6_det_tiny.onnx" in detError.message!!, "got ${detError.message}")
+
+        // and when only the upgrade's recogniser is absent, that is the file it names
+        val accurate = PpOcr(shipped, EngineModels.v6Small, InferenceFactory { FakeInference() })
+        val recError = assertFailsWith<IllegalStateException> {
+            accurate.run(RgbImage(8, 8, IntArray(64)))
+        }
+        assertTrue(accurateRec in recError.message!!, "got ${recError.message}")
     }
 
     private class FakeInference : Inference {
