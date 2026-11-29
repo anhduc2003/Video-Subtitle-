@@ -222,6 +222,7 @@ private fun reviewData() = ReviewData(
     ),
     estimate = "Khoảng 6 phút cho video này",
     coverage = "Thấy phụ đề trong 46 đoạn · 0:15 – 10:58",
+    detectionEstimate = "Phân tích khoảng 2 phút cho video này",
     canStart = true,
 )
 
@@ -260,6 +261,7 @@ private fun resultData() = ResultData(
         StageTimingRow("Dịch", "18.4s"),
         StageTimingRow("Xuất", "41.0s"),
     ),
+    ocrEngine = "PP-OCR (tiny)",
     cues = listOf(
         CueRow(0, "0:14", "Khi mặt trời lặn, thành phố bắt đầu thở."),
         CueRow(1, "0:19", "Mình đứng ở đây đã ba tiếng rồi."),

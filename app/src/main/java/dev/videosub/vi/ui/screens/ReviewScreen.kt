@@ -304,6 +304,18 @@ fun ReviewScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
                 )
+                if (data.detectionEstimate != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = data.detectionEstimate,
+                        style = VType.caption,
+                        color = colors.textMuted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                    )
+                }
                 Spacer(Modifier.height(9.dp))
                 Text(
                     text = stringResource(R.string.review_note),

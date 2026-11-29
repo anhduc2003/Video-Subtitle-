@@ -232,6 +232,7 @@ fun VideoSubViApp(container: AppContainer) {
                             },
                             selectedCue = state.selectedCue,
                             timings = stageTimingRows(state.result.timings),
+                            ocrEngine = engineLabel(state.result.ocrEngine),
                         ),
                         onSelectCue = viewModel::selectCue,
                         onSave = viewModel::saveResult,
@@ -392,6 +393,7 @@ private fun reviewData(
             )
         },
         canStart = band != null && !state.detecting,
+        detectionEstimate = detectionEstimateText(state.info.durationMs),
     )
 }
 
@@ -468,6 +470,34 @@ private fun languageChoices(): List<Choice> = listOf(
     )
 }
 
+/**
+ * What the detection pass alone will cost. It samples at 4 fps and spends about 20 ms on each sampled
+ * frame, so the cost is duration x 4 x 0.02; rounded up to five seconds, because an estimate that
+ * lands early reads as a lie. VIDE-3 keeps the sampler aligned with this constant.
+ */
+/**
+ * What detection alone will cost. The sampler runs at 4 fps and a mid-range phone spends about 40 ms
+ * on each sampled frame — decode, scale to 480 px, then the tracker — so the cost is duration x 4 x 0.04,
+ * rounded up to five seconds. Whole minutes round up too: 110 seconds reads as two minutes, not one.
+ * VIDE-3 keeps the sampler aligned with this constant and corrects it from the first real log line.
+ */
+@Composable
+private fun detectionEstimateText(durationMs: Long): String? {
+    if (durationMs <= 0L) return null
+    val seconds = ((durationMs / 250.0 * 0.04 + 4.9) / 5).toLong() * 5
+    return if (seconds < 90) {
+        stringResource(
+            R.string.review_detect_estimate,
+            stringResource(R.string.estimate_seconds, seconds),
+        )
+    } else {
+        stringResource(
+            R.string.review_detect_estimate,
+            stringResource(R.string.estimate_minutes, ((seconds + 59) / 60).toInt()),
+        )
+    }
+}
+
 @Composable
 private fun estimateText(durationMs: Long): String {
     val minutes = (durationMs * 0.6f / 60_000f).toInt()
@@ -542,6 +572,19 @@ private fun String.toScript(): OcrScript =
  * One pill per pipeline stage, labelled in Vietnamese. The pipeline reports plain labels; the strings
  * and the duration format are the screen's business, so no pipeline type reaches the screen.
  */
+/**
+ * The recogniser's id in the person's words. An engine this build does not know keeps its raw id, so a
+ * new backend is visible rather than blank.
+ */
+@Composable
+private fun engineLabel(id: String): String? = when (id) {
+    "" -> null
+    "pp-ocr-v6-tiny" -> stringResource(R.string.engine_pp_ocr_tiny)
+    "pp-ocr-v6-small" -> stringResource(R.string.engine_pp_ocr_small)
+    "mlkit" -> stringResource(R.string.engine_mlkit)
+    else -> id
+}
+
 @Composable
 private fun stageTimingRows(timings: List<StageTiming>): List<StageTimingRow> = timings.map { timing ->
     StageTimingRow(

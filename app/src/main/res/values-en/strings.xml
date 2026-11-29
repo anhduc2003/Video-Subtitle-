@@ -118,6 +118,12 @@
     <string name="stage_preview">Preview</string>
     <string name="stage_detect">Detect</string>
     <string name="stage_ocr">Recognize</string>
+    <string name="result_engine">Recognizer: %1$s</string>
+    <string name="engine_pp_ocr_tiny">PP-OCR (tiny)</string>
+    <string name="engine_pp_ocr_small">PP-OCR (small)</string>
+    <string name="engine_mlkit">ML Kit</string>
+    <string name="review_detect_estimate">Analysis takes about %1$s for this video</string>
+    <string name="estimate_seconds">%1$d s</string>
     <string name="stage_translate">Translate</string>
     <string name="stage_render">Render</string>
     <string name="save_cta">Save to phone</string>

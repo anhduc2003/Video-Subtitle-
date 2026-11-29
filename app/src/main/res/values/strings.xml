@@ -119,6 +119,12 @@
     <string name="stage_preview">Xem trước</string>
     <string name="stage_detect">Tìm vùng</string>
     <string name="stage_ocr">Nhận dạng</string>
+    <string name="result_engine">Nhận dạng: %1$s</string>
+    <string name="engine_pp_ocr_tiny">PP-OCR (tiny)</string>
+    <string name="engine_pp_ocr_small">PP-OCR (small)</string>
+    <string name="engine_mlkit">ML Kit</string>
+    <string name="review_detect_estimate">Phân tích khoảng %1$s cho video này</string>
+    <string name="estimate_seconds">%1$d giây</string>
     <string name="stage_translate">Dịch</string>
     <string name="stage_render">Xuất</string>
     <string name="save_cta">Lưu vào máy</string>

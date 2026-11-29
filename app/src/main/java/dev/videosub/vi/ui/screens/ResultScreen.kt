@@ -191,6 +191,14 @@ fun ResultScreen(
                             }
                         }
                     }
+                    if (data.ocrEngine != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.result_engine, data.ocrEngine),
+                            style = VType.caption,
+                            color = colors.textMuted,
+                        )
+                    }
                 } else {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Column {

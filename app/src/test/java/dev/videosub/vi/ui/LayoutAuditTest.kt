@@ -157,6 +157,15 @@ class LayoutAuditTest {
                 pill in resultLabels,
             )
         }
+        // A fallback recogniser must be visible, and the cost of detection must be named before Start.
+        assertTrue(
+            "The result screen is missing the recogniser line",
+            "Nhận dạng: PP-OCR (tiny)" in resultLabels,
+        )
+        assertTrue(
+            "The review screen is missing the detection estimate",
+            "Phân tích khoảng 2 phút cho video này" in labelsByFixture["review"].orEmpty(),
+        )
     }
 
     private data class Label(
