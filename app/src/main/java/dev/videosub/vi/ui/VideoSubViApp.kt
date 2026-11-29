@@ -162,6 +162,10 @@ fun VideoSubViApp(container: AppContainer) {
         ) {
             AnimatedContent(
                 targetState = screen,
+                // Key on the screen, not the whole state: the ticker rewrites elapsedMs every second
+                // and progress rewrites percent, so keying the state would re-enter the screen on
+                // every tick. A key change still slides and fades, as a screen change should.
+                contentKey = { it::class },
                 transitionSpec = {
                     (slideInHorizontally(animationSpec = tween(260)) { it / 14 } + fadeIn(tween(200)))
                         .togetherWith(
