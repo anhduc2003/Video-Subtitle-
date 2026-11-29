@@ -35,6 +35,7 @@ fun main(args: Array<String>) {
         return
     }
     val startMs = opts["start-ms"]?.toLongOrNull() ?: 0L
+    val offsetMs = opts["offset-ms"]?.toLongOrNull() ?: 0L
     val limit = opts["limit"]?.toIntOrNull() ?: Int.MAX_VALUE
     val outFile = opts["out"]?.let { File(it) }
     val asciiAtMs = opts["ascii"]?.toLongOrNull()
@@ -50,13 +51,13 @@ fun main(args: Array<String>) {
         return
     }
     if (asciiAtMs != null) {
-        dumpAscii(files, fps, asciiAtMs, config, opts.containsKey("debug-lines"))
+        dumpAscii(files, fps, asciiAtMs, config, opts.containsKey("debug-lines"), opts.containsKey("view"))
         return
     }
 
     val tracker = SubtitleTracker(config)
     if (statsMode) {
-        runStats(files, fps, tracker, startMs, opts["until-ms"]?.toLongOrNull() ?: Long.MAX_VALUE)
+        runStats(files, fps, tracker, startMs, opts["until-ms"]?.toLongOrNull() ?: Long.MAX_VALUE, offsetMs)
         return
     }
     val writer = outFile?.let { PrintWriter(it.bufferedWriter()) }
@@ -72,7 +73,7 @@ fun main(args: Array<String>) {
     val all = ArrayList<CueTrack>()
     val t0 = System.nanoTime()
     for (f in files) {
-        val t = (idx * 1000.0 / fps).toLong()
+        val t = (idx * 1000.0 / fps).toLong() + offsetMs
         if (t < startMs) {
             idx++
             continue
@@ -245,13 +246,20 @@ private fun printUsage() {
     )
 }
 
-private fun runStats(files: List<File>, fps: Double, tracker: SubtitleTracker, startMs: Long, untilMs: Long) {
+private fun runStats(
+    files: List<File>,
+    fps: Double,
+    tracker: SubtitleTracker,
+    startMs: Long,
+    untilMs: Long,
+    offsetMs: Long,
+) {
     var idx = 0
     var px = IntArray(0)
     var w0 = 0
     var h0 = 0
     for (f in files) {
-        val t = (idx * 1000.0 / fps).toLong()
+        val t = (idx * 1000.0 / fps).toLong() + offsetMs
         idx++
         if (t < startMs) continue
         if (t > untilMs) break
@@ -361,7 +369,14 @@ private fun analyzeAt(files: List<File>, fps: Double, atMs: Long, config: Tracke
 
 // ------------------------------------------------------------------- ascii view
 
-private fun dumpAscii(files: List<File>, fps: Double, atMs: Long, config: TrackerConfig, debug: Boolean) {
+private fun dumpAscii(
+    files: List<File>,
+    fps: Double,
+    atMs: Long,
+    config: TrackerConfig,
+    debug: Boolean,
+    view: Boolean,
+) {
     val index = ((atMs / 1000.0) * fps).toInt().coerceIn(0, files.size - 1)
     val img = ImageIO.read(files[index]) ?: return
     val w = img.width
@@ -370,9 +385,12 @@ private fun dumpAscii(files: List<File>, fps: Double, atMs: Long, config: Tracke
     img.getRGB(0, 0, w, h, pixels, 0, w)
     val analyzer = FrameAnalyzer(config)
     val lines = if (debug) ArrayList<String>() else null
+    val comps = if (debug) ArrayList<String>() else null
     analyzer.debugLines = lines
+    analyzer.debugComponents = comps
     analyzer.analyze(pixels, w, h)
     analyzer.debugLines = null
+    analyzer.debugComponents = null
     val step = 8
     val cols = (w + step - 1) / step
     val rows = (h + step - 1) / step
@@ -401,6 +419,21 @@ private fun dumpAscii(files: List<File>, fps: Double, atMs: Long, config: Tracke
                 cover < 0.45f -> '+'
                 else -> '#'
             }
+            if (view) {
+                // Mean luma instead of mask coverage, so the picture is readable even when the
+                // text mask misses the caption.
+                var sum = 0
+                var m = 0
+                for (y in y0 until min(y0 + step, h)) {
+                    val base = y * w
+                    for (x in x0 until min(x0 + step, w)) {
+                        sum += analyzer.luma[base + x]
+                        m++
+                    }
+                }
+                val mean = if (m == 0) 0 else sum / m
+                ch = " .:-=+*#%@".getOrElse((mean * 10 / 256).coerceIn(0, 9)) { ' ' }
+            }
             for ((b, _) in blocks) {
                 val onBorder =
                     ((c * step) in (b.left - step + 1)..b.left || (c * step) in (b.right - step)..b.right) &&
@@ -420,5 +453,6 @@ private fun dumpAscii(files: List<File>, fps: Double, atMs: Long, config: Tracke
     for ((b, s) in blocks) {
         println("box left=${b.left} top=${b.top} right=${b.right} bottom=${b.bottom} score=${"%.2f".format(s)}")
     }
+    comps?.forEach { println(it) }
     lines?.forEach { println(it) }
 }

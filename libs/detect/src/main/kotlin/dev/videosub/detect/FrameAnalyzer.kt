@@ -44,6 +44,8 @@ internal class FrameAnalyzer(private val cfg: TrackerConfig) {
         private set
 
     private var pixelCap = 0
+    private var integral = IntArray(0)
+    private var localRadius = 24
     private var darkH = ByteArray(0)
     private var nearDark = ByteArray(0)
     private var grad = ShortArray(0)
@@ -93,6 +95,9 @@ internal class FrameAnalyzer(private val cfg: TrackerConfig) {
 
     /** When non-null, [emitSegment] records per-candidate features here (CLI diagnostics). */
     var debugLines: MutableList<String>? = null
+
+    /** When non-null, [compactComponents] records every component and why it was dropped. */
+    var debugComponents: MutableList<String>? = null
     private var heightScratch = IntArray(512)
 
     fun analyze(argb: IntArray, w: Int, h: Int) {
@@ -102,6 +107,7 @@ internal class FrameAnalyzer(private val cfg: TrackerConfig) {
         if (w <= 0 || h <= 0 || argb.size < w * h) return
         if (w != width || h != height) resize(w, h)
         buildLuma(argb, w, h)
+        buildIntegral(w, h)
         buildOutlineMap(w, h)
         buildMask(w, h)
         buildComponents(w, h)
@@ -129,6 +135,8 @@ internal class FrameAnalyzer(private val cfg: TrackerConfig) {
         nearDark = ByteArray(pixelCap)
         mask = ByteArray(pixelCap)
         grad = ShortArray(pixelCap)
+        integral = IntArray((w + 1) * (h + 1))
+        localRadius = (min(w, h) / 24).coerceIn(8, 48)
         rowInk = IntArray(h)
         bandY0 = IntArray(MAX_BANDS)
         bandY1 = IntArray(MAX_BANDS)
@@ -147,6 +155,38 @@ internal class FrameAnalyzer(private val cfg: TrackerConfig) {
             val p = argb[i]
             l[i] = (((p shr 16) and 0xFF) * 77 + ((p shr 8) and 0xFF) * 150 + (p and 0xFF) * 29) shr 8
         }
+    }
+
+    /** Summed-area table of luma, for the local mean that separates glyphs from their surround. */
+    private fun buildIntegral(w: Int, h: Int) {
+        val stride = w + 1
+        java.util.Arrays.fill(integral, 0, stride, 0)
+        val l = luma
+        for (y in 0 until h) {
+            val rowBase = y * w
+            val cur = (y + 1) * stride
+            val prev = y * stride
+            var run = 0
+            integral[cur] = 0
+            for (x in 0 until w) {
+                run += l[rowBase + x]
+                integral[cur + x + 1] = integral[prev + x + 1] + run
+            }
+        }
+    }
+
+    /** Mean luma over a square window of [localRadius], clamped at the frame edges. */
+    private fun localMean(x: Int, y: Int): Int {
+        val stride = width + 1
+        val x0 = max(0, x - localRadius)
+        val y0 = max(0, y - localRadius)
+        val x1 = min(width, x + localRadius + 1)
+        val y1 = min(height, y + localRadius + 1)
+        val area = (x1 - x0) * (y1 - y0)
+        if (area <= 0) return 0
+        val sum = integral[y1 * stride + x1] - integral[y0 * stride + x1] -
+            integral[y1 * stride + x0] + integral[y0 * stride + x0]
+        return sum / area
     }
 
     /** Dark-outline map: 1 where a dark pixel is within [radius] rows and columns. */
@@ -223,7 +263,13 @@ internal class FrameAnalyzer(private val cfg: TrackerConfig) {
                 val gy = abs(l[up + x] - l[dn + x])
                 val gr = gx + gy
                 g[i] = gr.toShort()
-                val on = if (nd[i].toInt() != 0 && v > bright && (gr > gradThr || v > 230)) 1 else 0
+                // Bright, next to a dark outline, and either an edge, very bright, or clearly
+                // lighter than its neighbourhood. The last term keeps bold glyphs solid: the
+                // interior of a thick CJK stroke is flat, and a gradient-only test hollows it out,
+                // which makes a caption of thick strokes all but disappear.
+                val on = if (nd[i].toInt() != 0 && v > bright &&
+                    (gr > gradThr || v > 230 || v - localMean(x, y) > 8)
+                ) 1 else 0
                 m[i] = on.toByte()
                 ink += on
             }
@@ -347,20 +393,32 @@ internal class FrameAnalyzer(private val cfg: TrackerConfig) {
 
     private fun compactComponents() {
         compN = 0
+        val dbg = debugComponents
         for (i in 0 until runCount) {
             if (runRoot[i] != i) continue
             val px = aggPix[i]
-            if (px < MIN_COMPONENT_PIXELS) continue
             val x0 = aggX0[i]
             val x1 = aggX1[i]
             val y0 = aggY0[i]
             val y1 = aggY1[i]
             val cw = x1 - x0 + 1
             val ch = y1 - y0 + 1
-            if (ch < 3 || cw < 2) continue
             val area = cw * ch
-            if (area >= 900 && px * 100 / area > 85) continue
-            if (ch < 12 && cw > 24 * ch) continue
+            val reason = when {
+                px < MIN_COMPONENT_PIXELS -> "tiny"
+                ch < 3 || cw < 2 -> "thin"
+                area >= 900 && px * 100 / area > 85 -> "solid"
+                ch < 12 && cw > 24 * ch -> "hairline"
+                else -> ""
+            }
+            if (dbg != null) {
+                dbg.add(
+                    "comp ${x0},${y0},${x1},${y1} w=$cw h=$ch px=$px edges=${aggEdge[i]} " +
+                        "fill=${"%.2f".format(if (area > 0) px.toFloat() / area else 0f)} " +
+                        if (reason.isEmpty()) "keep" else "drop:$reason"
+                )
+            }
+            if (reason.isNotEmpty()) continue
             addComponent(x0, y0, x1, y1, px, aggEdge[i])
         }
     }
@@ -522,8 +580,12 @@ internal class FrameAnalyzer(private val cfg: TrackerConfig) {
 
         val reason = when {
             box.width < cfg.minBoxWidthPx -> "narrow"
-            box.height < cfg.minBoxHeightPx -> "flat"
-            box.height > height * 0.35f -> "tall"
+            // Subtitle glyphs are never a sliver of the frame: a relative floor plus the absolute
+            // one removes the small compact highlights that otherwise pass every structure test.
+            box.height < max(cfg.minBoxHeightPx.toFloat(), height * MIN_BOX_HEIGHT_RATIO) -> "flat"
+            // A single line of text never takes a large share of the frame; a tall "line" is a
+            // bright scene region that happens to carry contrast.
+            box.height > max(LINE_HEIGHT_FLOOR, height * LINE_HEIGHT_RATIO) -> "tall"
             density < minDensity -> "sparse"
             density > SOLID_DENSITY -> "solid"
             aspect < 0.25f || aspect > 26f -> "aspect"
@@ -665,8 +727,12 @@ internal class FrameAnalyzer(private val cfg: TrackerConfig) {
             while (j + 1 < lineN && lines < cfg.maxLinesPerCue) {
                 val nl = j + 1
                 val gap = lineT[nl] - bot
-                val lineH = max(bot - top, lineB[nl] - lineT[nl])
-                if (gap > (cfg.lineMergeRatios * lineH).toInt()) break
+                val blockH = bot - top
+                val nextH = lineB[nl] - lineT[nl]
+                // Only lines of similar height stack into one caption; a caption line next to a
+                // tall bright scene region is not a second line of the same caption.
+                if (absInt(blockH - nextH) > 0.8f * max(blockH, nextH)) break
+                if (gap > (cfg.lineMergeRatios * min(blockH, nextH)).toInt()) break
                 val overlap = min(right, lineR[nl]) - max(left, lineL[nl])
                 if (overlap <= 0) break
                 j = nl
@@ -811,6 +877,9 @@ internal class FrameAnalyzer(private val cfg: TrackerConfig) {
 
     companion object {
         const val MAX_LINES = 48
+        const val MIN_BOX_HEIGHT_RATIO = 0.017f
+        const val LINE_HEIGHT_FLOOR = 70f
+        const val LINE_HEIGHT_RATIO = 0.12f
         const val MAX_SEGMENT_COMPONENTS = 400
         const val MAX_BLOCKS = 12
         const val MAX_BANDS = 64
