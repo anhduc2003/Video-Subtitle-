@@ -74,7 +74,7 @@ class MlKitSubtitleOcr(
 
         val plan = InputLimits.samplePlan(info.durationMs, lowRamDevice())
         val cues = timeline.tracks.filter { it.boxes.isNotEmpty() && it.endMs > it.startMs }
-        if (timeline.cueTracks && cues.size >= MIN_CUES_FOR_PER_CUE_READ) {
+        if (timeline.cueTracks && cues.isNotEmpty()) {
             readPerCue(info, cues, timeline, boxFinder, script, plan.decodeWidth, onProgress)
         } else {
             readBySampling(info, timeline, boxFinder, script, plan, onProgress)
@@ -332,9 +332,6 @@ class MlKitSubtitleOcr(
 
         /** Cue frames are decoded a little below the recogniser's crop width, and no larger. */
         const val DECODE_WIDTH = 720
-
-        /** Below this many detector cues the old frame scan is not the expensive way, so keep it. */
-        const val MIN_CUES_FOR_PER_CUE_READ = 8
 
         /** Two probes are enough to tell a script; more only costs decodes. */
         const val SCRIPT_PROBES = 3
