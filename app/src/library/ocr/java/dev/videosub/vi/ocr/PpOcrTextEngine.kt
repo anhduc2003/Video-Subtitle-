@@ -116,8 +116,9 @@ class PpOcrTextEngine(
                     models = modelSet(),
                     policy = OcrSettings(context).policy,
                 ).also { created ->
+                    // The library throws when no tier resolves, so reaching this line means a
+                    // recogniser answered; naming it is what makes the tier visible in the log.
                     onNote("pp-ocr ready: ${created.id}, ${created.state.value}, model ${created.activeModel(script)}")
-                    engine = created
                 }
             }.getOrElse { failure ->
                 unavailable = true
@@ -126,7 +127,7 @@ class PpOcrTextEngine(
                         "the run continues on ML Kit",
                 )
                 null
-            }
+            }.also { created -> engine = created }
         }
     }
 
@@ -145,8 +146,10 @@ class PpOcrTextEngine(
      * bundles the accurate set for a build that must not depend on a download at all.
      */
     private fun modelSet(): EngineModels = when (BuildConfig.OCR_MODEL_SET) {
+        // The bundled tier pinned: det_small + rec_tiny, which is exactly what the APK carries.
+        "tiny" -> EngineModels.v6Hybrid
+        // The accurate set bundled; only valid when its 31 MB of weights are in assets.
         "small" -> EngineModels.v6Small
-        "tiny" -> EngineModels.v6Tiny
         else -> EngineModels.v6BundledWithAccurateUpgrade
     }
 }
