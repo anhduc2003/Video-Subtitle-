@@ -206,6 +206,7 @@ private fun reviewData() = ReviewData(
         ),
     ),
     estimate = "Khoảng 6 phút cho video này",
+    coverage = "Thấy phụ đề trong 46 đoạn · 0:15 – 10:58",
     canStart = true,
 )
 
