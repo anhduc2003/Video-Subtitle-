@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,6 +51,7 @@ import dev.videosub.vi.ui.components.AppCard
 import dev.videosub.vi.ui.components.BottomSheet
 import dev.videosub.vi.ui.components.Eyebrow
 import dev.videosub.vi.ui.components.Hairline
+import dev.videosub.vi.ui.components.MetaPill
 import dev.videosub.vi.ui.components.CompareFrame
 import dev.videosub.vi.ui.components.PrimaryButton
 import dev.videosub.vi.ui.components.QuietButton
@@ -176,6 +178,17 @@ fun ResultScreen(
                                     .weight(1f)
                                     .padding(start = 14.dp),
                             )
+                        }
+                    }
+                    if (data.timings.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            data.timings.forEach { timing ->
+                                MetaPill("${timing.label} ${timing.value}")
+                            }
                         }
                     }
                 } else {

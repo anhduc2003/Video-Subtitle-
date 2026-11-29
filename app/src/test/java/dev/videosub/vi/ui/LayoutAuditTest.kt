@@ -68,6 +68,7 @@ class LayoutAuditTest {
 
         val problems = mutableListOf<String>()
         val seenLabels = mutableListOf<String>()
+        val labelsByFixture = mutableMapOf<String, List<String>>()
         fixtures.forEachIndexed { position, fixture ->
             compose.activity.runOnUiThread { index.value = position }
             compose.waitForIdle()
@@ -86,6 +87,7 @@ class LayoutAuditTest {
             }
 
             seenLabels += labels.map { it.text }
+            labelsByFixture[fixture.name] = labels.map { it.text }
             labels.forEach { label ->
                 val text = label.text
                 val bounds = label.bounds
@@ -141,6 +143,20 @@ class LayoutAuditTest {
             "The screens must render the Vietnamese strings, not the English values-en ones",
             seenLabels.any { it == "Chọn video" },
         )
+        // Where the time went is the point of the stage pills: every stage has to reach the screen.
+        val resultLabels = labelsByFixture["result"].orEmpty()
+        listOf(
+            "Xem trước 2.1s",
+            "Tìm vùng 14.2s",
+            "Nhận dạng 31.6s",
+            "Dịch 18.4s",
+            "Xuất 41.0s",
+        ).forEach { pill ->
+            assertTrue(
+                "The result screen is missing the stage pill \"$pill\"",
+                pill in resultLabels,
+            )
+        }
     }
 
     private data class Label(

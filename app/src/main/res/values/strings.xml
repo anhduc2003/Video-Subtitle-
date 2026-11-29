@@ -114,6 +114,13 @@
     <string name="stat_duration">Thời lượng</string>
     <string name="stat_resolution">Độ phân giải</string>
     <string name="stat_cues">Số câu</string>
+    <!-- One pill per pipeline stage, so the person can see where the time went. -->
+    <string name="stage_probe">Đọc thông tin</string>
+    <string name="stage_preview">Xem trước</string>
+    <string name="stage_detect">Tìm vùng</string>
+    <string name="stage_ocr">Nhận dạng</string>
+    <string name="stage_translate">Dịch</string>
+    <string name="stage_render">Xuất</string>
     <string name="save_cta">Lưu vào máy</string>
     <string name="share">Chia sẻ</string>
     <string name="export_srt">Xuất .srt</string>
