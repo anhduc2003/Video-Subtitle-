@@ -123,6 +123,7 @@ fun ResultScreen(
     }
 }
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun ExportedPlayer(uri: String, aspectRatio: Float) {
     val context = LocalContext.current

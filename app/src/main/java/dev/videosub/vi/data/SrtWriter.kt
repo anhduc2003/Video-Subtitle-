@@ -1,6 +1,7 @@
 package dev.videosub.vi.data
 
 import dev.videosub.vi.pipeline.Cue
+import java.util.Locale
 
 /** Minimal SubRip writer for the "save subtitles" action; translated text wins when present. */
 object SrtWriter {
@@ -24,6 +25,6 @@ object SrtWriter {
         val minutes = (clamped % 3_600_000) / 60_000
         val seconds = (clamped % 60_000) / 1000
         val millis = clamped % 1000
-        return String.format("%02d:%02d:%02d,%03d", hours, minutes, seconds, millis)
+        return String.format(Locale.US, "%02d:%02d:%02d,%03d", hours, minutes, seconds, millis)
     }
 }

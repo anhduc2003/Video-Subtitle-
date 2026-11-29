@@ -39,6 +39,7 @@ class RenderException(message: String, cause: Throwable? = null) : Exception(mes
  * Transformer is a Looper-bound API, so the whole run happens on the main thread and the export is
  * asynchronous; cancelling the coroutine cancels the Transformer and deletes the partial file.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class Media3VideoRenderer(private val context: Context) : VideoRenderer {
 
     override suspend fun render(
