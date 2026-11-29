@@ -14,3 +14,22 @@ fun formatBytes(bytes: Long): String {
 
 fun formatFrameRate(fps: Float): String =
     if (fps <= 0f) "—" else String.format(Locale.US, "%.0f", fps)
+
+/** 11:07 — the same shape the pipeline's VideoInfo uses, for values that arrive as plain millis. */
+fun formatDuration(durationMs: Long): String {
+    if (durationMs <= 0L) return "—"
+    val totalSeconds = durationMs / 1000
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    return if (minutes >= 60) {
+        "%d:%02d:%02d".format(minutes / 60, minutes % 60, seconds)
+    } else {
+        "%d:%02d".format(minutes, seconds)
+    }
+}
+
+/** 0:47 — elapsed time on the processing screen. */
+fun formatElapsed(elapsedMs: Long): String {
+    val totalSeconds = (elapsedMs / 1000).coerceAtLeast(0)
+    return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
+}
