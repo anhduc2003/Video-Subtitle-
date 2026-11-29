@@ -279,4 +279,77 @@ class TranslationPipelineTest {
         assertTrue("counter went backwards: $counted", counted.zipWithNext().all { (a, b) -> a.first <= b.first })
         assertEquals("2/2", details.last())
     }
+
+    @Test
+    fun `a stage that reports every sampled frame is throttled before it reaches the screen`() = runTest {
+        val frames = 2_000
+        val pipeline = TranslationPipeline(
+            probe = object : MediaProbe {
+                override suspend fun probe(uri: String) = ProbeResult.Success(info)
+            },
+            detector = object : SubtitleDetector {
+                override suspend fun detect(
+                    info: VideoInfo,
+                    onProgress: (Float) -> Unit,
+                    preview: Boolean,
+                ): SubtitleTimeline {
+                    repeat(frames) { index -> onProgress(index.toFloat() / frames) }
+                    return SubtitleTimeline(
+                        tracks = listOf(SubtitleTrack(900, 2_500, listOf(CueBox(1_000, topBox)))),
+                        fallbackBand = fallbackBand,
+                    )
+                }
+
+                override fun boxFinder() = TextBoxFinder { _, _, _ -> topBox }
+            },
+            ocr = object : SubtitleOcr {
+                override val supportedScripts = listOf(OcrScript.LATIN)
+                override suspend fun readCues(
+                    info: VideoInfo,
+                    timeline: SubtitleTimeline,
+                    boxFinder: TextBoxFinder,
+                    script: OcrScript,
+                    onProgress: (Float) -> Unit,
+                ): OcrResult {
+                    repeat(frames) { index -> onProgress(index.toFloat() / frames) }
+                    return OcrResult(
+                        cues = listOf(Cue(1_000, 2_400, "hello")),
+                        sampledFrames = frames,
+                        framesWithText = frames / 2,
+                        script = OcrScript.LATIN,
+                    )
+                }
+            },
+            renderer = object : VideoRenderer {
+                override suspend fun render(request: RenderRequest, onProgress: (Float) -> Unit): RenderedVideo {
+                    repeat(frames) { index -> onProgress(index.toFloat() / frames) }
+                    return RenderedVideo("/tmp/out.mp4", request.info.durationMs, 1)
+                }
+            },
+            publisher = FakePublisher(),
+            workDirectory = { File(System.getProperty("java.io.tmpdir")) },
+        )
+
+        val percents = mutableListOf<Int>()
+        pipeline.process(
+            ProcessRequest(info, fallbackBand, silentProvider(), MaskStyle.SOLID),
+        ) { progress -> percents += progress.percent }
+
+        // 6000 stage callbacks become a handful of screen updates; every stage still lands on its own
+        // final percentage, and the bar never goes backwards.
+        assertTrue("too many updates: ${percents.size} — $percents", percents.size <= 12)
+        assertEquals(percents.sorted(), percents)
+        assertEquals(100, percents.last())
+        assertTrue("analyzing never finished: $percents", percents.contains(StageWeight.startPercent(PipelineStage.READING_SUBTITLES)))
+        assertTrue("reading never finished: $percents", percents.contains(StageWeight.startPercent(PipelineStage.TRANSLATING)))
+        assertTrue("translating never finished: $percents", percents.contains(StageWeight.startPercent(PipelineStage.RENDERING)))
+    }
+
+    private fun silentProvider(): TranslationProvider = object : TranslationProvider {
+        override val id = "fake"
+        override val displayName = "Fake"
+        override suspend fun isAvailable() = true
+        override suspend fun prepare(targetLanguage: String, onProgress: (Float) -> Unit) = onProgress(1f)
+        override suspend fun translate(lines: List<String>, targetLanguage: String) = lines
+    }
 }

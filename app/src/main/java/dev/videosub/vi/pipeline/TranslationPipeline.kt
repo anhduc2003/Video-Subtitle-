@@ -58,6 +58,43 @@ data class ProcessRequest(
 }
 
 /**
+ * The one place the stage callbacks become the UI's percentage.
+ *
+ * The detector and the OCR stage both report once per sampled frame — thousands of times for a long
+ * video, each one a new screen state if it were passed straight through. Ten updates a second is
+ * more than a person can read, and it keeps the processing screen from being rewritten while the ring
+ * is animating. A stage change and the last update of each stage always go through, so a stage can
+ * never end on a stale number, and the percentage never goes backwards.
+ */
+private class ProgressThrottle(
+    private val sink: (StageProgress) -> Unit,
+    private val minIntervalMs: Long = 100L,
+) {
+    private var lastStage: PipelineStage? = null
+    private var lastPercent = -1
+    private var lastDetail: String? = null
+    private var lastEmitMs = 0L
+
+    fun emit(
+        stage: PipelineStage,
+        fraction: Float,
+        detail: String? = null,
+        force: Boolean = false,
+    ) {
+        val percent = StageWeight.overall(stage, fraction).coerceAtLeast(lastPercent)
+        val now = System.currentTimeMillis()
+        val stageChanged = stage != lastStage
+        val changed = percent > lastPercent || detail != lastDetail
+        if (!force && !stageChanged && (!changed || now - lastEmitMs < minIntervalMs)) return
+        lastStage = stage
+        lastPercent = percent
+        lastDetail = detail
+        lastEmitMs = now
+        sink(StageProgress(stage, percent, detail))
+    }
+}
+
+/**
  * The state machine's engine: analyzing -> reading subtitles -> translating -> rendering -> publish.
  * It reports one monotonic percentage built from fixed stage weights, so the UI never has to know
  * how the stages divide the work.
@@ -146,8 +183,9 @@ class TranslationPipeline(
         request: ProcessRequest,
         onProgress: (StageProgress) -> Unit,
     ): ProcessResult {
+        val progress = ProgressThrottle(onProgress)
         enter(PipelineStage.ANALYZING)
-        onProgress(StageProgress(PipelineStage.ANALYZING, StageWeight.overall(PipelineStage.ANALYZING, 0f)))
+        progress.emit(PipelineStage.ANALYZING, 0f, force = true)
         val info = inspect(request.info.uri)
         // Recorded before the first frame is decoded: a run killed by the system leaves a trace.
         onJobStarted(info)
@@ -157,12 +195,7 @@ class TranslationPipeline(
         // Warm the translation backend: on-device downloads its models here, a cloud provider no-ops.
         try {
             request.provider.prepare(request.targetLanguage) { fraction ->
-                onProgress(
-                    StageProgress(
-                        PipelineStage.ANALYZING,
-                        StageWeight.overall(PipelineStage.ANALYZING, 0.3f + 0.3f * fraction.coerceIn(0f, 1f)),
-                    ),
-                )
+                progress.emit(PipelineStage.ANALYZING, 0.3f + 0.3f * fraction.coerceIn(0f, 1f))
             }
         } catch (unavailable: Exception) {
             if (unavailable is kotlinx.coroutines.CancellationException) throw unavailable
@@ -173,27 +206,18 @@ class TranslationPipeline(
         }
 
         val detected = detector.detect(info, onProgress = { fraction ->
-            onProgress(
-                StageProgress(
-                    PipelineStage.ANALYZING,
-                    StageWeight.overall(PipelineStage.ANALYZING, 0.6f + 0.4f * fraction.coerceIn(0f, 1f)),
-                ),
-            )
+            progress.emit(PipelineStage.ANALYZING, 0.6f + 0.4f * fraction.coerceIn(0f, 1f))
         })
         // The band the person adjusted is the fallback when detection finds nothing at a moment.
         val timeline = detected.copy(fallbackBand = detected.fallbackBand ?: fallbackBand)
-        onProgress(StageProgress(PipelineStage.ANALYZING, StageWeight.overall(PipelineStage.ANALYZING, 1f)))
+        progress.emit(PipelineStage.ANALYZING, 1f, force = true)
 
         // Reading subtitles: the OCR stage crops each frame at that frame's caption box.
         enter(PipelineStage.READING_SUBTITLES)
         val ocrResult = ocr.readCues(info, timeline, detector.boxFinder(), request.script) { fraction ->
-            onProgress(
-                StageProgress(
-                    PipelineStage.READING_SUBTITLES,
-                    StageWeight.overall(PipelineStage.READING_SUBTITLES, fraction),
-                ),
-            )
+            progress.emit(PipelineStage.READING_SUBTITLES, fraction)
         }
+        progress.emit(PipelineStage.READING_SUBTITLES, 1f, force = true)
         if (ocrResult.cues.isEmpty()) throw NoSubtitlesFoundException(ocrResult.sampledFrames)
         val cueTotal = ocrResult.cues.size
         request.cueProgress?.invoke(0, cueTotal)
@@ -207,15 +231,9 @@ class TranslationPipeline(
         ) { fraction ->
             val read = (fraction.coerceIn(0f, 1f) * cueTotal).roundToInt().coerceIn(0, cueTotal)
             request.cueProgress?.invoke(read, cueTotal)
-            onProgress(
-                StageProgress(
-                    PipelineStage.TRANSLATING,
-                    StageWeight.overall(PipelineStage.TRANSLATING, fraction),
-                    // The processing screen shows "142/496" from this; the same numbers also go to
-                    // the telemetry seam above, for when the UI passes one in.
-                    detail = "$read/$cueTotal",
-                ),
-            )
+            // The processing screen shows "142/496" from this; the same numbers also go to the
+            // telemetry seam above, for when the UI passes one in.
+            progress.emit(PipelineStage.TRANSLATING, fraction, detail = "$read/$cueTotal")
         }
         val cues = ocrResult.cues.mapIndexed { index, cue ->
             cue.copy(
@@ -239,17 +257,12 @@ class TranslationPipeline(
                 outputDirectory = workDirectory().absolutePath,
             ),
         ) { fraction ->
-            onProgress(
-                StageProgress(
-                    PipelineStage.RENDERING,
-                    StageWeight.overall(PipelineStage.RENDERING, fraction),
-                ),
-            )
+            progress.emit(PipelineStage.RENDERING, fraction)
         }
 
         val published = publisher.publish(rendered.filePath, outputName(info))
         onJobFinished()
-        onProgress(StageProgress(PipelineStage.RENDERING, 100))
+        progress.emit(PipelineStage.RENDERING, 1f, force = true)
         return ProcessResult(info, fallbackBand, cues, rendered, published)
     }
 
