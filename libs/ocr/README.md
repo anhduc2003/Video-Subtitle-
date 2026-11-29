@@ -102,9 +102,9 @@ Notes that will save a debugging session:
   packages a source directory flat. That is why `AssetModelSource` takes bare file names.
 - `:android` needs `ANDROID_HOME` (or `local.properties`) like the app itself; its `compileSdk`
   is 35.
-- Adding `libs/ocr` to the app increases the APK by the amounts in [Models and packaging](#models-and-packaging) — read that
-  section before turning it on in a release build. the default runtime already fits the budget;
-  `-PocrRuntime=full` is the one that does not.
+- Adding `libs/ocr` to the app increases the APK by the amounts in
+  [Models and packaging](#models-and-packaging) — read that section before turning it on in a release
+  build. The default runtime fits the budget; `-PocrRuntime=full` is the one that does not.
 - The engine and ML Kit can coexist: wrap the existing ML Kit path in `OcrEngine` and hand both to
   `OcrAbRunner` to get per-engine mean/p50/p95 from one pass over a real video.
 
