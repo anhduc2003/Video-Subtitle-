@@ -25,16 +25,28 @@ import kotlinx.coroutines.withContext
  */
 class RegionScanSubtitleDetector(private val context: Context) : SubtitleDetector {
 
+    /**
+     * The band the sparse pass settled on. The per-frame finder prefers boxes near it: a frame whose
+     * only text-like region is scene content (a name tag, a phone screen) is rejected unless the
+     * signal is strong, which is what keeps a caption that jumps to the top from being ignored.
+     */
+    @Volatile
+    private var priorBand: SubtitleBox? = null
+
     private val finder = TextBoxFinder { pixels, width, height ->
         val searchTop = (height * BandScorer.SEARCH_TOP_FRACTION).toInt()
         val scores = BandScorer.rowScores(pixels, width, height, searchTop, height)
-        BandScorer.search(scores, height).range?.let { rows ->
-            SubtitleBox(
+        val search = BandScorer.search(scores, height)
+        search.range?.let { rows ->
+            val box = SubtitleBox(
                 left = HORIZONTAL_MARGIN,
                 right = 1f - HORIZONTAL_MARGIN,
                 top = rows.first.toFloat() / height,
                 bottom = (rows.last + 1).toFloat() / height,
             ).clampToFrame()
+            val prior = priorBand
+            val awayFromPrior = prior != null && box.verticalOverlap(prior) < PRIOR_OVERLAP
+            if (awayFromPrior && search.peak < OFF_BAND_PEAK) null else box
         }
     }
 
@@ -94,6 +106,7 @@ class RegionScanSubtitleDetector(private val context: Context) : SubtitleDetecto
 
         val confidence = confidences.average().toFloat()
         val band = medianBand(observations, frames, frameHeight, confidence)
+        priorBand = SubtitleBox.fromBand(band)
         SubtitleTimeline(
             tracks = buildTracks(observations, info.durationMs),
             fallbackBand = band,
@@ -166,5 +179,7 @@ class RegionScanSubtitleDetector(private val context: Context) : SubtitleDetecto
         const val ANALYSIS_WIDTH = 360
         const val HORIZONTAL_MARGIN = 0.01f
         const val TRACK_OVERLAP = 0.6f
+        const val PRIOR_OVERLAP = 0.2f
+        const val OFF_BAND_PEAK = 0.45f
     }
 }
