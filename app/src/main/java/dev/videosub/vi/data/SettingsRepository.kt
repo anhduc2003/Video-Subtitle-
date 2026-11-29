@@ -72,11 +72,24 @@ class SettingsRepository(
         context.settingsDataStore.edit { it[KEY_MASK_STYLE] = style.name }
     }
 
-    fun saveApiKey(value: String) = secrets.saveApiKey(value)
+    suspend fun saveApiKey(value: String) {
+        secrets.saveApiKey(value)
+        touchSecretVersion()
+    }
 
     fun apiKey(): String = secrets.apiKey()
 
-    fun clearApiKey() = secrets.clear()
+    suspend fun clearApiKey() {
+        secrets.clear()
+        touchSecretVersion()
+    }
+
+    /** DataStore cannot see SharedPreferences, so a key change nudges the flow to re-emit. */
+    private suspend fun touchSecretVersion() {
+        context.settingsDataStore.edit { preferences ->
+            preferences[KEY_SECRET_VERSION] = System.currentTimeMillis().toString()
+        }
+    }
 
     private fun baseUrlKey(providerId: String): Preferences.Key<String> =
         stringPreferencesKey("base_url_$providerId")
@@ -87,5 +100,6 @@ class SettingsRepository(
     private companion object {
         val KEY_PROVIDER = stringPreferencesKey("provider_id")
         val KEY_MASK_STYLE = stringPreferencesKey("mask_style")
+        val KEY_SECRET_VERSION = stringPreferencesKey("secret_version")
     }
 }

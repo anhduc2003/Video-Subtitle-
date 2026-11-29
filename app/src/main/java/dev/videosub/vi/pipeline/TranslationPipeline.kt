@@ -77,7 +77,7 @@ class TranslationPipeline(
                 ),
             )
         }
-        val timeline = detector.detect(info) { fraction ->
+        val detected = detector.detect(info) { fraction ->
             onProgress(
                 StageProgress(
                     PipelineStage.ANALYZING,
@@ -85,6 +85,8 @@ class TranslationPipeline(
                 ),
             )
         }
+        // The band the person adjusted is the fallback when detection finds nothing at a moment.
+        val timeline = detected.copy(fallbackBand = detected.fallbackBand ?: fallbackBand)
         onProgress(StageProgress(PipelineStage.ANALYZING, StageWeight.overall(PipelineStage.ANALYZING, 1f)))
 
         // Reading subtitles: the OCR stage crops each frame at that frame's caption box.
