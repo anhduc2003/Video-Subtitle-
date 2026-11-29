@@ -71,6 +71,8 @@ data class ReviewData(
     val canStart: Boolean,
     /** What the detection pass found, so the person knows the size of what they are starting. */
     val coverage: String? = null,
+    /** What the detection pass will cost, before the person commits to it. */
+    val detectionEstimate: String? = null,
 )
 
 data class ProcessingData(
@@ -109,6 +111,11 @@ data class ResultData(
      * screen never touches a pipeline type; empty when the run reported none.
      */
     val timings: List<StageTimingRow> = emptyList(),
+    /**
+     * The recogniser that actually read the crops, already labelled in Vietnamese, or null when the
+     * run did not report one. A fallback has to be visible, never silent.
+     */
+    val ocrEngine: String? = null,
     val selectedCue: Int = 0,
     val failure: ResultFailure? = null,
 )
