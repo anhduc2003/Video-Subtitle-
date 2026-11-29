@@ -81,6 +81,35 @@ class CueBuilderTest {
     }
 
     @Test
+    fun `one dropped frame does not split a cue`() {
+        val samples = listOf(
+            OcrSample(0, "We are leaving now"),
+            OcrSample(250, "We are leaving now"),
+            OcrSample(500, ""),
+            OcrSample(750, "We are leaving now"),
+            OcrSample(1000, "We are leaving now"),
+        )
+        val cues = CueBuilder.build(samples, intervalMs = 250)
+        assertEquals(1, cues.size)
+        assertEquals(0L, cues[0].startMs)
+        assertEquals(1125L, cues[0].endMs)
+    }
+
+    @Test
+    fun `a long gap still ends the cue`() {
+        val samples = listOf(
+            OcrSample(0, "We are leaving now"),
+            OcrSample(250, "We are leaving now"),
+            OcrSample(500, ""),
+            OcrSample(1500, ""),
+            OcrSample(2000, "We are leaving now"),
+            OcrSample(2250, "We are leaving now"),
+        )
+        val cues = CueBuilder.build(samples, intervalMs = 250)
+        assertEquals(2, cues.size)
+    }
+
+    @Test
     fun `cues shorter than 300ms are dropped`() {
         val samples = listOf(OcrSample(1000, "Blink"))
         val cues = CueBuilder.build(samples, intervalMs = 100)

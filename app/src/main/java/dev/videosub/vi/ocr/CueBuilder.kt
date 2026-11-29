@@ -30,6 +30,9 @@ object CueBuilder {
     const val MERGE_GAP_MS = 200L
     const val MIN_CUE_DURATION_MS = 300L
 
+    /** A drop-out shorter than this does not end the cue: detection and OCR both lose a frame now and then. */
+    const val BLANK_TOLERANCE_MS = 400L
+
     fun build(samples: List<OcrSample>, intervalMs: Long): List<Cue> {
         if (samples.isEmpty()) return emptyList()
         val half = (intervalMs / 2).coerceAtLeast(1)
@@ -56,7 +59,8 @@ object CueBuilder {
         for (sample in ordered) {
             val text = TextNormalizer.normalize(sample.text).takeIf { TextNormalizer.isPlausible(it) }
             if (text == null) {
-                closeCue()
+                // A single unreadable frame is a drop-out, not the end of the line.
+                if (sample.timeMs - lastNonBlankMs > BLANK_TOLERANCE_MS) closeCue()
                 continue
             }
             val current = groupText
