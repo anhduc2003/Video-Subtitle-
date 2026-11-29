@@ -1,0 +1,71 @@
+package dev.videosub.vi.pipeline
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class InputLimitsTest {
+
+    private fun info(width: Int, height: Int, durationMs: Long) = VideoInfo(
+        uri = "content://video/1",
+        displayName = "clip.mp4",
+        durationMs = durationMs,
+        width = width,
+        height = height,
+        frameRate = 30f,
+        sizeBytes = 100_000_000,
+        mimeType = "video/mp4",
+    )
+
+    @Test
+    fun `a long phone video is accepted`() {
+        assertNull(InputLimits.problem(info(576, 1024, 667_566), lowRamDevice = false))
+        assertNull(InputLimits.problem(info(3840, 2160, 60_000), lowRamDevice = false))
+    }
+
+    @Test
+    fun `absurd duration is refused before any work starts`() {
+        assertEquals(
+            InputLimits.Problem.TOO_LONG,
+            InputLimits.problem(info(1920, 1080, 4L * 60 * 60 * 1000), lowRamDevice = false),
+        )
+        assertEquals(
+            InputLimits.Problem.TOO_LONG,
+            InputLimits.problem(info(1920, 1080, 0L), lowRamDevice = false),
+        )
+    }
+
+    @Test
+    fun `frames beyond what a phone can decode are refused`() {
+        assertEquals(
+            InputLimits.Problem.TOO_LARGE,
+            InputLimits.problem(info(7680, 4320, 60_000), lowRamDevice = false),
+        )
+        assertEquals(
+            InputLimits.Problem.TOO_LARGE,
+            InputLimits.problem(info(3840, 2160, 60_000), lowRamDevice = true),
+        )
+        assertNull(InputLimits.problem(info(1920, 1080, 60_000), lowRamDevice = true))
+    }
+
+    @Test
+    fun `ocr sampling stays inside the budget on both device classes`() {
+        val full = InputLimits.samplePlan(667_566, lowRamDevice = false)
+        assertEquals(4.0, full.fps, 0.0001)
+        assertEquals(6000, full.maxSamples)
+        assertEquals(960, full.decodeWidth)
+
+        val low = InputLimits.samplePlan(667_566, lowRamDevice = true)
+        assertEquals(3.0, low.fps, 0.0001)
+        assertEquals(2400, low.maxSamples)
+        assertEquals(720, low.decodeWidth)
+    }
+
+    @Test
+    fun `a three hour film lowers the frame rate instead of sampling forever`() {
+        val plan = InputLimits.samplePlan(3L * 60 * 60 * 1000, lowRamDevice = false)
+        assertTrue(plan.fps < 1.0)
+        assertTrue(plan.fps * 3 * 60 * 60 <= plan.maxSamples + 1)
+    }
+}

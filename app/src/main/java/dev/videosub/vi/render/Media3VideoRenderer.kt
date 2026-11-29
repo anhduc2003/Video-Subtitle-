@@ -40,7 +40,10 @@ class RenderException(message: String, cause: Throwable? = null) : Exception(mes
  * asynchronous; cancelling the coroutine cancels the Transformer and deletes the partial file.
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-class Media3VideoRenderer(private val context: Context) : VideoRenderer {
+class Media3VideoRenderer(
+    private val context: Context,
+    private val onNote: (String) -> Unit = {},
+) : VideoRenderer {
 
     override suspend fun render(
         request: RenderRequest,
@@ -87,6 +90,7 @@ class Media3VideoRenderer(private val context: Context) : VideoRenderer {
             })
             .build()
 
+        onNote("starting export ${request.info.width}x${request.info.height}, ${request.cues.size} cues, ${request.maskStyle}")
         val progressHolder = ProgressHolder()
         val progressJob = launch {
             while (isActive) {
@@ -109,6 +113,8 @@ class Media3VideoRenderer(private val context: Context) : VideoRenderer {
         } catch (error: Throwable) {
             runCatching { transformer.cancel() }
             outputFile.delete()
+            onNote("export failed: ${error.javaClass.simpleName}: ${error.message}")
+            if (error is Error) throw RenderException("Export ran out of resources", error)
             throw error
         } finally {
             progressJob.cancel()
@@ -117,6 +123,7 @@ class Media3VideoRenderer(private val context: Context) : VideoRenderer {
         if (!outputFile.exists() || outputFile.length() == 0L) {
             throw RenderException("Export produced no output file")
         }
+        onNote("export finished: ${outputFile.length() / 1024} KB")
         onProgress(1f)
         RenderedVideo(
             filePath = outputFile.absolutePath,

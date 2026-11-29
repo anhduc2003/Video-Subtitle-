@@ -8,6 +8,8 @@ import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import dev.videosub.vi.pipeline.Cue
+import dev.videosub.vi.pipeline.InputLimits
+import dev.videosub.vi.pipeline.OcrEngineUnavailableException
 import dev.videosub.vi.pipeline.OcrResult
 import dev.videosub.vi.pipeline.OcrScript
 import dev.videosub.vi.pipeline.SubtitleBox
@@ -32,18 +34,30 @@ import kotlin.math.roundToLong
  * wins, so the app does not need the language up front. The crop is upscaled to at least 640 px wide
  * before recognition: ML Kit loses condensed broadcast subtitles at native resolution. Long videos
  * lower the sampling rate instead of sampling for an hour, so `fps x duration` never exceeds
- * [MAX_SAMPLES].
+ * what [InputLimits.samplePlan] allows for this device.
  */
-class MlKitSubtitleOcr(private val context: Context) : SubtitleOcr {
+class MlKitSubtitleOcr(
+    private val context: Context,
+    private val lowRamDevice: () -> Boolean = { false },
+    private val onNote: (String) -> Unit = {},
+) : SubtitleOcr {
 
-    private val recognizers: Map<OcrScript, TextRecognizer> = buildMap {
-        put(OcrScript.LATIN, TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS))
-        put(OcrScript.CHINESE, TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build()))
-        // To add Japanese, Korean or Devanagari: add the text-recognition-<script> dependency, add the
-        // value to OcrScript, and add one entry here. Nothing else changes.
+    /**
+     * Created lazily and defensively: a device without Play Services, or with a broken ML Kit
+     * installation, must produce a clear failure instead of taking the process down.
+     */
+    private val recognizers: Map<OcrScript, TextRecognizer> by lazy {
+        buildMap {
+            runCatching { put(OcrScript.LATIN, TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)) }
+            runCatching {
+                put(OcrScript.CHINESE, TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build()))
+            }
+            // To add Japanese, Korean or Devanagari: add the text-recognition-<script> dependency, add
+            // the value to OcrScript, and add one entry here. Nothing else changes.
+        }
     }
 
-    override val supportedScripts: List<OcrScript> = recognizers.keys.sortedBy { it.ordinal }
+    override val supportedScripts: List<OcrScript> = BUNDLED_SCRIPTS
 
     override suspend fun readCues(
         info: VideoInfo,
@@ -55,25 +69,31 @@ class MlKitSubtitleOcr(private val context: Context) : SubtitleOcr {
         if (info.durationMs <= 0L) return@withContext OcrResult(emptyList(), 0, 0, script)
 
         val durationSeconds = info.durationMs / 1000.0
-        val fps = min(TARGET_FPS, MAX_SAMPLES / durationSeconds).coerceAtLeast(MIN_FPS)
+        val plan = InputLimits.samplePlan(info.durationMs, lowRamDevice())
+        val fps = plan.fps
         val intervalMs = (1000.0 / fps).roundToLong().coerceAtLeast(1L)
-        val sampleCount = min(MAX_SAMPLES, (durationSeconds * fps).toInt() + 1).coerceAtLeast(1)
+        val sampleCount = min(plan.maxSamples, (durationSeconds * fps).toInt() + 1).coerceAtLeast(1)
+        val decodeWidth = plan.decodeWidth
 
         val samples = ArrayList<OcrSample>(sampleCount)
         var framesRead = 0
         var framesWithText = 0
         var resolvedScript = script
+        onNote("recognisers available: ${recognizers.keys.map { it.name }}")
+        if (recognizers.isEmpty()) throw OcrEngineUnavailableException()
 
         VideoFrameSource(context, info).use { source ->
             if (script == OcrScript.AUTO) {
-                resolvedScript = guessScript(source, info, timeline, boxFinder)
+                resolvedScript = guessScript(source, info, timeline, boxFinder, decodeWidth)
             }
             val recognizer = recognizers[resolvedScript] ?: recognizers.getValue(OcrScript.LATIN)
 
+            onNote("scanning $sampleCount samples at ${"%.2f".format(fps)} fps, decode width $decodeWidth, script $resolvedScript")
             for (index in 0 until sampleCount) {
                 ensureActive()
+                if (index == 0) onNote("decoding first OCR frame")
                 val timeMs = min(info.durationMs, intervalMs / 2 + index * intervalMs)
-                val frame = source.frameAt(timeMs, targetWidth = DECODE_WIDTH)
+                val frame = source.frameAt(timeMs, targetWidth = decodeWidth)
                 if (frame != null) {
                     framesRead++
                     // The crop follows the caption on this very frame, not a band fixed per video.
@@ -121,6 +141,7 @@ class MlKitSubtitleOcr(private val context: Context) : SubtitleOcr {
         info: VideoInfo,
         timeline: SubtitleTimeline,
         boxFinder: TextBoxFinder,
+        decodeWidth: Int,
     ): OcrScript {
         val probeTimes = listOf(info.durationMs * 3 / 10, info.durationMs * 6 / 10)
         var best = supportedScripts.firstOrNull() ?: OcrScript.LATIN
@@ -129,7 +150,7 @@ class MlKitSubtitleOcr(private val context: Context) : SubtitleOcr {
             val recognizer = recognizers[candidate] ?: continue
             var score = 0
             for (timeMs in probeTimes) {
-                val frame = source.frameAt(timeMs, targetWidth = DECODE_WIDTH) ?: continue
+                val frame = source.frameAt(timeMs, targetWidth = decodeWidth) ?: continue
                 val box = captionBoxAt(frame, boxFinder)
                     ?: timeline.boxAt(timeMs)
                     ?: timeline.fallbackBand?.let(SubtitleBox::fromBand)
@@ -201,11 +222,8 @@ class MlKitSubtitleOcr(private val context: Context) : SubtitleOcr {
     }
 
     private companion object {
-        const val TARGET_FPS = 4.0
-        const val MIN_FPS = 0.5
-        const val MAX_SAMPLES = 6000
-        const val DECODE_WIDTH = 960
         const val MIN_RECOGNITION_WIDTH = 640
+        val BUNDLED_SCRIPTS = listOf(OcrScript.LATIN, OcrScript.CHINESE)
         const val BOX_SEARCH_WIDTH = 360
     }
 }
