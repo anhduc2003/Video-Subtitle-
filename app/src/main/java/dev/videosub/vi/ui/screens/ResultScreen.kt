@@ -78,7 +78,19 @@ fun ResultScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val frameHeight = (maxHeight * 0.46f).coerceIn(200.dp, 372.dp)
+            // The compare frame keeps the video's own shape: cropping it would cut the very
+            // subtitle line the screen exists to show.
+            val ratio = data.aspectRatio.coerceIn(0.42f, 2.2f)
+            val maxFrameHeight = (maxHeight * 0.46f).coerceIn(200.dp, 372.dp)
+            val frameWidth: androidx.compose.ui.unit.Dp
+            val frameHeight: androidx.compose.ui.unit.Dp
+            if (maxWidth / ratio <= maxFrameHeight) {
+                frameWidth = maxWidth
+                frameHeight = maxWidth / ratio
+            } else {
+                frameHeight = maxFrameHeight
+                frameWidth = maxFrameHeight * ratio
+            }
             Column(
                 Modifier
                     .fillMaxSize()
@@ -108,8 +120,9 @@ fun ResultScreen(
                         onFractionChange = { fraction = it },
                         onHoldChange = { holding = it },
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(frameHeight),
+                            .width(frameWidth)
+                            .height(frameHeight)
+                            .align(Alignment.CenterHorizontally),
                         before = { StillImage(data.before) },
                         after = { StillImage(data.after) },
                     )
