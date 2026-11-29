@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed-icon variant: one colour, the same two bars. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M27,41.5 h35 a5.5,5.5 0 0 1 0,11 h-35 a5.5,5.5 0 0 1 0,-11 z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M27,59 h22 a5.5,5.5 0 0 1 0,11 h-22 a5.5,5.5 0 0 1 0,-11 z"
+        android:fillColor="#FFFFFFFF" />
+</vector>

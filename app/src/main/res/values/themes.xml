@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      The window before Compose draws: near-black, edge to edge, with dark status-bar icons matching
+      the light theme. values-night flips the icons; Compose keeps them in sync on theme changes.
+
+      The base holds only what API 26 supports. Light navigation-bar icons need API 27 and the
+      contrast overrides need API 29, so values-v27 and values-v29 layer those on top: a qualified
+      style replaces the base by name, so each variant inherits Theme.PhuDeViet.Base and adds its own
+      attributes instead of restating the whole theme.
+    -->
+    <style name="Theme.PhuDeViet.Base" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/splash_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+    </style>
+
+    <style name="Theme.PhuDeViet" parent="Theme.PhuDeViet.Base" />
+</resources>

@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phụ Đề Việt</string>
+
+    <!-- Home -->
+    <string name="home_eyebrow">DỊCH PHỤ ĐỀ CỨNG</string>
+    <string name="home_tagline">Chọn một video — app đọc phụ đề, dịch sang tiếng Việt rồi ghép lại đúng chỗ cũ.</string>
+    <string name="home_settings">Cài đặt dịch</string>
+    <string name="home_recent_title">Đã dịch gần đây</string>
+    <string name="home_replay">Xem lại</string>
+    <string name="home_empty_title">Chưa có video nào</string>
+    <string name="home_empty_body">Video bạn dịch xong sẽ nằm ở đây. Bản gốc vẫn còn nguyên — app chỉ thêm một tệp mới.</string>
+    <string name="home_privacy_offline">Chạy hoàn toàn trên máy, không gửi gì lên mạng.</string>
+    <string name="home_privacy_online">Video xử lý trên máy; chỉ phần chữ được gửi tới nguồn dịch bạn chọn.</string>
+    <string name="recent_detail">%1$d câu · %2$s</string>
+    <string name="back_home">Về trang chính</string>
+    <string name="home_crash_title">Lần chạy trước bị dừng</string>
+    <string name="home_crash_share">Chia sẻ log</string>
+
+    <!-- Pick -->
+    <string name="home_capability_ocr">Đọc chữ trên máy</string>
+    <string name="home_capability_offline">Dịch offline</string>
+    <string name="home_capability_sync">Ghép đúng chỗ</string>
+    <string name="coverage_found">Thấy phụ đề trong %1$d đoạn · %2$s – %3$s</string>
+    <string name="cue_list_title">Lời thoại đã dịch</string>
+    <string name="cue_list_count">%1$d câu</string>
+    <string name="pick_cta">Chọn video</string>
+    <string name="pick_cta_hint">Từ thư viện hoặc tệp trong máy</string>
+    <string name="preparing_video">Đang đọc video</string>
+
+    <!-- Review -->
+    <string name="review_title">Kiểm tra phụ đề</string>
+    <string name="band_detected">Đã khoanh đúng vùng phụ đề</string>
+    <string name="band_detecting">Đang tìm vùng phụ đề…</string>
+    <string name="band_hint">Kéo khung để di chuyển, kéo một góc để đổi kích thước.</string>
+    <string name="band_missing">Không thấy chữ trong khung — kéo để bao đúng dòng phụ đề</string>
+    <string name="detect_again">Tìm lại</string>
+    <string name="label_language">Ngôn ngữ phụ đề</string>
+    <string name="label_engine">Nguồn dịch</string>
+    <string name="start_cta">Dịch ngay</string>
+    <string name="review_note">Không cần giữ màn hình.</string>
+    <string name="review_estimate">Khoảng %1$s cho video này</string>
+    <string name="estimate_minutes">%1$d phút</string>
+    <string name="estimate_soon">dưới một phút</string>
+
+    <string name="language_sheet_title">Ngôn ngữ phụ đề gốc</string>
+    <string name="language_sheet_subtitle">Chọn Tự động nếu bạn không chắc video dùng chữ gì.</string>
+    <string name="lang_auto">Tự động</string>
+    <string name="lang_auto_hint">Tự nhận ra chữ Trung, Nhật, Hàn hay Latinh.</string>
+    <string name="lang_chinese">Trung</string>
+    <string name="lang_chinese_hint">Giản thể hoặc phồn thể.</string>
+    <string name="lang_japanese">Nhật</string>
+    <string name="lang_japanese_hint">Kanji, hiragana và katakana.</string>
+    <string name="lang_korean">Hàn</string>
+    <string name="lang_korean_hint">Hangul.</string>
+    <string name="lang_english">Anh</string>
+    <string name="lang_english_hint">Tiếng Anh và các thứ tiếng dùng chữ Latinh.</string>
+
+    <string name="engine_sheet_title">Chọn nguồn dịch</string>
+    <string name="engine_sheet_subtitle">Trên máy thì riêng tư, online thì câu chữ mượt hơn.</string>
+    <string name="engine_sheet_note">API online cần khoá. Khoá được mã hoá bằng Android Keystore và không hiện lại trong app.</string>
+    <string name="engine_on_device">Trên máy</string>
+    <string name="engine_on_device_hint">Dịch ngay trên điện thoại, không cần mạng.</string>
+    <string name="engine_cloud">API online</string>
+    <string name="engine_cloud_hint">DeepSeek, Gemini, OpenAI hoặc gateway tương thích.</string>
+    <string name="engine_kiro">Kiro gateway</string>
+    <string name="engine_kiro_hint">Qua kRouter trên máy tính, cùng mạng Wi-Fi.</string>
+    <string name="engine_badge_offline">không cần mạng</string>
+    <string name="engine_badge_key">cần khoá</string>
+    <string name="engine_settings_title">Khoá và địa chỉ API</string>
+    <string name="engine_settings_subtitle">Chỉ lưu trên máy này.</string>
+    <string name="engine_base_url">Địa chỉ API</string>
+    <string name="engine_model">Mô hình</string>
+    <string name="engine_api_key">API key</string>
+    <string name="engine_api_key_saved">Đã lưu một khoá. Nhập khoá mới để thay.</string>
+    <string name="engine_api_key_empty">Chưa có khoá</string>
+    <string name="engine_save">Lưu</string>
+    <string name="engine_clear_key">Xoá khoá</string>
+
+    <string name="problem_api_key_title">Chưa có API key</string>
+    <string name="problem_api_key_body">Nguồn dịch bạn chọn cần khoá. Mở nguồn dịch để dán khoá, hoặc chuyển sang dịch trên máy.</string>
+    <string name="problem_api_key_action">Nhập API key</string>
+    <string name="problem_no_subtitles_title">Không đọc được phụ đề</string>
+    <string name="problem_no_subtitles_body">Thử kéo khung bao đúng dòng chữ, hoặc chọn video có phụ đề rõ hơn.</string>
+    <string name="problem_translate_title">Dịch không thành công</string>
+    <string name="problem_translate_body">Kiểm tra kết nối mạng, hoặc chuyển sang nguồn dịch trên máy.</string>
+    <string name="problem_render_title">Ghép video không thành công</string>
+    <string name="problem_render_body">Bấm Tìm lại rồi thử tiếp. Video gốc vẫn còn nguyên.</string>
+    <string name="problem_generic_title">Có gì đó không ổn</string>
+    <string name="problem_generic_body">Thử lại một lần nữa. Nếu vẫn vậy, mở nhật ký để xem chi tiết.</string>
+
+    <!-- Processing -->
+    <string name="processing_eyebrow">ĐANG XỬ LÝ</string>
+    <string name="processing_cues">%1$d/%2$d câu</string>
+    <string name="processing_estimating">Đang chuẩn bị</string>
+    <string name="processing_note">Bạn có thể tắt màn hình, app vẫn chạy tiếp.</string>
+    <string name="processing_step_active">đang chạy</string>
+    <string name="processing_step_done">xong</string>
+    <string name="processing_remaining">còn khoảng %1$s</string>
+    <string name="stage_analyzing">Đang tìm phụ đề</string>
+    <string name="stage_reading">Đang đọc chữ</string>
+    <string name="stage_translating">Đang dịch</string>
+    <string name="stage_rendering">Đang ghép video</string>
+    <string name="step_analyzing">Tìm vùng phụ đề</string>
+    <string name="step_reading">Đọc chữ</string>
+    <string name="step_translating">Dịch sang tiếng Việt</string>
+    <string name="step_rendering">Ghép video</string>
+    <string name="cancel">Huỷ</string>
+
+    <!-- Result -->
+    <string name="result_title">Xong rồi</string>
+    <string name="result_hold_hint">Giữ hoặc kéo để xem bản gốc</string>
+    <string name="stat_size">Dung lượng</string>
+    <string name="stat_duration">Thời lượng</string>
+    <string name="stat_resolution">Độ phân giải</string>
+    <string name="stat_cues">Số câu</string>
+    <string name="save_cta">Lưu vào máy</string>
+    <string name="share">Chia sẻ</string>
+    <string name="export_srt">Xuất .srt</string>
+    <string name="result_again">Làm lại</string>
+    <string name="open_video">Mở video</string>
+    <string name="result_saved">Đã lưu vào Thư viện</string>
+    <string name="try_again">Thử lại</string>
+    <string name="change_video">Chọn video khác</string>
+    <string name="view_log">Xem nhật ký</string>
+    <string name="log_title">Nhật ký xử lý</string>
+    <string name="log_subtitle">Chỉ lưu trên máy này, không gửi đi đâu.</string>
+    <string name="log_empty">Chưa có ghi chép nào.</string>
+    <string name="export_failed_title">Xuất video thất bại</string>
+    <string name="export_failed_body">Bước ghép hình dừng giữa chừng. Thử lại thường là đủ — nếu không, chọn video khác.</string>
+    <string name="result_error_safe">Video gốc vẫn an toàn, chưa bị sửa.</string>
+    <string name="result_error_hint">Lỗi thường đến từ bộ giải mã của máy. Thử lại một lần là đủ trong phần lớn trường hợp.</string>
+
+    <!-- Failures and notices -->
+    <string name="error_title">Không mở được video</string>
+    <string name="error_unreadable">Tệp này không đọc được. Có thể nó đang bị ứng dụng khác giữ, hoặc đã bị xoá.</string>
+    <string name="error_no_video_track">Tệp này không có hình ảnh.</string>
+    <string name="error_unsupported_codec">Máy không giải mã được định dạng video này.</string>
+    <string name="error_empty">Video rỗng hoặc chưa tải xong.</string>
+    <string name="error_no_access">Chưa được phép đọc tệp</string>
+    <string name="error_no_access_body">Ứng dụng chỉ đọc đúng tệp bạn chọn. Hãy chọn lại video.</string>
+    <string name="error_generic">Đã xảy ra lỗi không mong muốn.</string>
+    <string name="pick_again">Chọn lại</string>
+    <string name="cancel_notice">Đã huỷ</string>
+    <string name="share_unsupported">Không có ứng dụng nào để chia sẻ video</string>
+    <string name="srt_saved">Đã lưu tệp phụ đề</string>
+    <string name="srt_failed">Không lưu được tệp phụ đề</string>
+    <string name="close">Đóng</string>
+</resources>

@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phụ Đề Việt</string>
+
+    <!-- Home -->
+    <string name="home_eyebrow">BURNED-IN SUBTITLES</string>
+    <string name="home_tagline">Pick a video — the app reads the subtitles, translates them into Vietnamese and puts them back where they were.</string>
+    <string name="home_settings">Translation settings</string>
+    <string name="home_recent_title">Recently translated</string>
+    <string name="home_replay">Watch again</string>
+    <string name="home_empty_title">Nothing translated yet</string>
+    <string name="home_empty_body">Finished videos will show up here. The original stays untouched — the app only adds a new file.</string>
+    <string name="home_privacy_offline">Runs entirely on this phone, nothing is sent anywhere.</string>
+    <string name="home_privacy_online">The video is processed on your phone; only the text goes to the translation service you pick.</string>
+    <string name="recent_detail">%1$d lines · %2$s</string>
+    <string name="back_home">Back to start</string>
+    <string name="home_crash_title">The last run stopped</string>
+    <string name="home_crash_share">Share log</string>
+
+    <!-- Pick -->
+    <string name="home_capability_ocr">On-device OCR</string>
+    <string name="home_capability_offline">Offline translation</string>
+    <string name="home_capability_sync">Synced in place</string>
+    <string name="coverage_found">%1$d caption runs · %2$s – %3$s</string>
+    <string name="cue_list_title">Translated lines</string>
+    <string name="cue_list_count">%1$d lines</string>
+    <string name="pick_cta">Choose a video</string>
+    <string name="pick_cta_hint">From your gallery or a file</string>
+    <string name="preparing_video">Reading the video</string>
+
+    <!-- Review -->
+    <string name="review_title">Check the subtitles</string>
+    <string name="band_detected">Subtitle region found</string>
+    <string name="band_detecting">Looking for the subtitle region…</string>
+    <string name="band_hint">Drag the box to move it, drag a corner to resize it.</string>
+    <string name="band_missing">No text in this box — drag it onto the subtitle line</string>
+    <string name="detect_again">Find again</string>
+    <string name="label_language">Subtitle language</string>
+    <string name="label_engine">Translation</string>
+    <string name="start_cta">Translate now</string>
+    <string name="review_note">No need to keep the screen on.</string>
+    <string name="review_estimate">About %1$s for this video</string>
+    <string name="estimate_minutes">%1$d min</string>
+    <string name="estimate_soon">under a minute</string>
+
+    <string name="language_sheet_title">Original subtitle language</string>
+    <string name="language_sheet_subtitle">Pick Auto if you are not sure what script the video uses.</string>
+    <string name="lang_auto">Auto</string>
+    <string name="lang_auto_hint">Works out Chinese, Japanese, Korean or Latin script.</string>
+    <string name="lang_chinese">Chinese</string>
+    <string name="lang_chinese_hint">Simplified or traditional.</string>
+    <string name="lang_japanese">Japanese</string>
+    <string name="lang_japanese_hint">Kanji, hiragana and katakana.</string>
+    <string name="lang_korean">Korean</string>
+    <string name="lang_korean_hint">Hangul.</string>
+    <string name="lang_english">English</string>
+    <string name="lang_english_hint">English and other Latin-script languages.</string>
+
+    <string name="engine_sheet_title">Choose a translation source</string>
+    <string name="engine_sheet_subtitle">On device is private; online reads more naturally.</string>
+    <string name="engine_sheet_note">Online APIs need a key. Keys are encrypted with the Android Keystore and never shown again.</string>
+    <string name="engine_on_device">On device</string>
+    <string name="engine_on_device_hint">Translates on the phone, works offline.</string>
+    <string name="engine_cloud">Online API</string>
+    <string name="engine_cloud_hint">DeepSeek, Gemini, OpenAI or a compatible gateway.</string>
+    <string name="engine_kiro">Kiro gateway</string>
+    <string name="engine_kiro_hint">Through kRouter on your computer, same Wi-Fi.</string>
+    <string name="engine_badge_offline">works offline</string>
+    <string name="engine_badge_key">needs a key</string>
+    <string name="engine_settings_title">API key and endpoint</string>
+    <string name="engine_settings_subtitle">Stored on this phone only.</string>
+    <string name="engine_base_url">API endpoint</string>
+    <string name="engine_model">Model</string>
+    <string name="engine_api_key">API key</string>
+    <string name="engine_api_key_saved">A key is saved. Enter a new one to replace it.</string>
+    <string name="engine_api_key_empty">No key yet</string>
+    <string name="engine_save">Save</string>
+    <string name="engine_clear_key">Clear key</string>
+
+    <string name="problem_api_key_title">No API key yet</string>
+    <string name="problem_api_key_body">This translation source needs a key. Open the source to paste one, or switch to on-device translation.</string>
+    <string name="problem_api_key_action">Add a key</string>
+    <string name="problem_no_subtitles_title">No subtitles found</string>
+    <string name="problem_no_subtitles_body">Drag the box onto the text, or pick a video with clearer subtitles.</string>
+    <string name="problem_translate_title">Translation failed</string>
+    <string name="problem_translate_body">Check the connection, or switch to on-device translation.</string>
+    <string name="problem_render_title">The video could not be built</string>
+    <string name="problem_render_body">Press Find again and retry. The original video is untouched.</string>
+    <string name="problem_generic_title">Something went wrong</string>
+    <string name="problem_generic_body">Try once more. If it keeps happening, open the log for details.</string>
+
+    <!-- Processing -->
+    <string name="processing_eyebrow">WORKING</string>
+    <string name="processing_cues">%1$d/%2$d lines</string>
+    <string name="processing_estimating">Getting started</string>
+    <string name="processing_note">You can turn the screen off, the app keeps going.</string>
+    <string name="processing_step_active">running</string>
+    <string name="processing_step_done">done</string>
+    <string name="processing_remaining">about %1$s left</string>
+    <string name="stage_analyzing">Finding subtitles</string>
+    <string name="stage_reading">Reading the text</string>
+    <string name="stage_translating">Translating</string>
+    <string name="stage_rendering">Building the video</string>
+    <string name="step_analyzing">Find the subtitle region</string>
+    <string name="step_reading">Read the text</string>
+    <string name="step_translating">Translate to Vietnamese</string>
+    <string name="step_rendering">Build the video</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- Result -->
+    <string name="result_title">Done</string>
+    <string name="result_hold_hint">Hold or drag to see the original</string>
+    <string name="stat_size">Size</string>
+    <string name="stat_duration">Duration</string>
+    <string name="stat_resolution">Resolution</string>
+    <string name="stat_cues">Lines</string>
+    <string name="save_cta">Save to phone</string>
+    <string name="share">Share</string>
+    <string name="export_srt">Export .srt</string>
+    <string name="result_again">Start over</string>
+    <string name="open_video">Open video</string>
+    <string name="result_saved">Saved to your gallery</string>
+    <string name="try_again">Try again</string>
+    <string name="change_video">Choose another video</string>
+    <string name="view_log">View log</string>
+    <string name="log_title">Processing log</string>
+    <string name="log_subtitle">Stored on this phone only, never uploaded.</string>
+    <string name="log_empty">Nothing recorded yet.</string>
+    <string name="export_failed_title">The export failed</string>
+    <string name="export_failed_body">The video was not finished. Retrying usually works — if not, pick another video.</string>
+    <string name="result_error_safe">Your original video is untouched.</string>
+    <string name="result_error_hint">This usually comes from the phone decoder. One retry fixes most cases.</string>
+
+    <!-- Failures and notices -->
+    <string name="error_title">Could not open the video</string>
+    <string name="error_unreadable">This file cannot be read. Another app may be holding it, or it was deleted.</string>
+    <string name="error_no_video_track">This file has no video track.</string>
+    <string name="error_unsupported_codec">This phone cannot decode this video format.</string>
+    <string name="error_empty">The video is empty or still downloading.</string>
+    <string name="error_no_access">No permission to read the file</string>
+    <string name="error_no_access_body">The app only reads the file you pick. Please pick the video again.</string>
+    <string name="error_generic">Something unexpected happened.</string>
+    <string name="pick_again">Choose again</string>
+    <string name="cancel_notice">Cancelled</string>
+    <string name="share_unsupported">No app can share this video</string>
+    <string name="srt_saved">Subtitle file saved</string>
+    <string name="srt_failed">Could not save the subtitle file</string>
+    <string name="close">Close</string>
+</resources>
