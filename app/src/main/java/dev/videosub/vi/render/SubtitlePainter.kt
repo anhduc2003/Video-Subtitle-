@@ -68,7 +68,15 @@ class SubtitlePainter(
         val alpha = fadeAlpha(cue, presentationTimeMs)
         if (alpha <= 0) return
 
-        rect.set(left, top, right, bottom)
+        // Burned-in captions carry an outline that reaches past the glyph rows, so the mask is
+        // padded a little beyond the detected box, scaled to the frame width.
+        val padding = (frameWidth * MASK_PADDING_FRACTION).coerceAtLeast(1f)
+        rect.set(
+            (left - padding).coerceAtLeast(0f),
+            (top - padding).coerceAtLeast(0f),
+            (right + padding).coerceAtMost(frameWidth),
+            (bottom + padding).coerceAtMost(frameHeight),
+        )
         val radius = (boxHeight * 0.16f).coerceAtMost(boxWidth * 0.06f)
         drawMask(canvas, radius, alpha)
         drawText(canvas, text, radius, alpha)
@@ -117,6 +125,9 @@ class SubtitlePainter(
         textPaint.strokeJoin = Paint.Join.ROUND
         textPaint.color = 0xCC000000.toInt()
         canvas.save()
+        // Clip to the masked box: a long Vietnamese line is wrapped and shrunk, never spilled onto
+        // the footage.
+        canvas.clipRect(rect)
         canvas.translate(rect.centerX() - width / 2f, rect.centerY() - layout.height / 2f)
         layout.draw(canvas)
         textPaint.style = Paint.Style.FILL
@@ -187,5 +198,7 @@ class SubtitlePainter(
 
     private companion object {
         const val FADE_MS = 120f
+        /** ~8 px at 576 px wide, which is what the source captions need. */
+        const val MASK_PADDING_FRACTION = 0.014f
     }
 }

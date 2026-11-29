@@ -16,8 +16,11 @@ import kotlin.math.abs
  */
 object BandScorer {
 
-    /** Search window: rows at or below 40% of the frame height. Captions can sit high. */
-    const val SEARCH_TOP_FRACTION = 0.40f
+    /**
+     * The whole frame is searched: captions normally sit at the bottom, but a video can put them at
+     * the top for a stretch, and the scoring is what tells glyphs apart from footage.
+     */
+    const val SEARCH_TOP_FRACTION = 0.02f
 
     private const val BRIGHT_THRESHOLD = 195
     private const val DARK_THRESHOLD = 70
