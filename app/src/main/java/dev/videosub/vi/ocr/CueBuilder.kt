@@ -18,8 +18,16 @@ data class OcrSample(
  * variations. Consecutive samples whose normalised text differs by less than
  * [SIMILARITY_THRESHOLD] are one cue; the cue spans from half a sampling interval before the first
  * sample to half an interval after the last, which recovers the true cue timing from sparse
- * sampling. Cues separated by less than 200 ms and carrying the same text are merged (a flicker in
- * the frame drops one sample), and anything shorter than 300 ms is noise from a transition frame.
+ * sampling. Cues whose captions sit less than [MERGE_GAP_MS] apart in real time and carry the same
+ * text are merged (a flicker in the frame drops one sample).
+ *
+ * The sampling rate is not a constant — [dev.videosub.vi.pipeline.InputLimits.samplePlan] spends a
+ * fixed sample budget, so a long video is sampled sparser than a short one. Because every cue is
+ * padded by half an interval at each end, the gap between two cues understates the gap between the
+ * two captions by exactly one interval. [build] therefore subtracts the interval before comparing,
+ * so the merge rule stays [MERGE_GAP_MS] of real time whatever the rate. A caption seen in a single
+ * sample is a real caption, not noise: a 250 ms interjection at 4 fps is one sample and used to be
+ * dropped by a fixed floor.
  *
  * Each cue carries the boxes the caption was seen in, so a caption that moves while it is on screen
  * keeps every position instead of one averaged rectangle.
@@ -27,8 +35,9 @@ data class OcrSample(
 object CueBuilder {
 
     const val SIMILARITY_THRESHOLD = 0.15f
-    const val MERGE_GAP_MS = 200L
-    const val MIN_CUE_DURATION_MS = 300L
+
+    /** Two captions less than this apart in real time are one line, not two. */
+    const val MERGE_GAP_MS = 500L
 
     /** A drop-out shorter than this does not end the cue: detection and OCR both lose a frame now and then. */
     const val BLANK_TOLERANCE_MS = 400L
@@ -80,25 +89,28 @@ object CueBuilder {
         }
         closeCue()
 
-        return mergeAdjacent(raw)
-            .filter { it.durationMs >= MIN_CUE_DURATION_MS }
+        // Every cue is padded by half an interval at each end, so a gap measured between cues is one
+        // interval shorter than the gap between the captions. Hand the difference back before
+        // comparing against a real-time rule.
+        return mergeAdjacent(raw, maxGapMs = (MERGE_GAP_MS - intervalMs).coerceAtLeast(0))
             .sortedBy { it.startMs }
     }
 
     /**
      * Merges adjacent cues that carry the same text across a gap shorter than [MERGE_GAP_MS]. The
      * detector's own cue windows already merge the common case; this catches the one it splits on a
-     * one-frame glyph change.
+     * one-frame glyph change. These cues are not padded — their ends are the detector's own — so the
+     * gap is real time and needs no correction.
      */
-    fun mergeSameText(cues: List<Cue>): List<Cue> = mergeAdjacent(cues)
+    fun mergeSameText(cues: List<Cue>): List<Cue> = mergeAdjacent(cues, MERGE_GAP_MS)
 
-    private fun mergeAdjacent(cues: List<Cue>): List<Cue> {
+    private fun mergeAdjacent(cues: List<Cue>, maxGapMs: Long): List<Cue> {
         if (cues.size < 2) return cues
         val merged = mutableListOf<Cue>()
         for (cue in cues.sortedBy { it.startMs }) {
             val previous = merged.lastOrNull()
             val gap = previous?.let { cue.startMs - it.endMs }
-            if (previous != null && gap != null && gap < MERGE_GAP_MS &&
+            if (previous != null && gap != null && gap < maxGapMs &&
                 (TextNormalizer.differenceRatio(previous.sourceText, cue.sourceText) <= SIMILARITY_THRESHOLD ||
                     previous.sourceText.contains(cue.sourceText) ||
                     cue.sourceText.contains(previous.sourceText))
