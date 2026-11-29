@@ -17,6 +17,7 @@ import dev.videosub.vi.detect.RegionScanSubtitleDetector
 import dev.videosub.vi.ocr.MlKitOcrEngine
 import dev.videosub.vi.ocr.MlKitSubtitleOcr
 import dev.videosub.vi.ocr.OcrLibrary
+import dev.videosub.vi.ocr.OcrModelManager
 import dev.videosub.vi.pipeline.OcrScript
 import dev.videosub.vi.pipeline.ProviderOption
 import dev.videosub.vi.pipeline.SubtitleDetector
@@ -77,6 +78,9 @@ class AppContainer(context: Context) {
         mlKit = mlKitOcrEngine,
         onNote = { message -> sessionLog.note("ocr", message) },
     )
+
+    /** The accurate-model installer as the first-run prompt sees it; no installer in a stub build. */
+    val ocrModels: OcrModelManager = ocrInstallation.models
 
     private val ocr = MlKitSubtitleOcr(
         context = appContext,

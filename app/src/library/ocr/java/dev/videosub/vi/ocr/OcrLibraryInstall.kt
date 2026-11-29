@@ -27,6 +27,7 @@ object OcrLibrary {
         return OcrInstallation(
             engine = FallbackTextEngine(pp, mlKit, onNote),
             ab = PpOcrAbProbe(pp, mlKit, onNote),
+            models = LibraryOcrModelManager(context, pp, onNote),
         )
     }
 }

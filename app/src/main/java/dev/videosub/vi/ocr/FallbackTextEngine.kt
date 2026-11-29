@@ -4,13 +4,32 @@ import android.graphics.Bitmap
 import dev.videosub.vi.pipeline.OcrScript
 
 /**
- * What the OCR stage needs from an installed recogniser: the engine to read with, and an optional
- * paired-measurement probe that sees the exact crop the stage is about to read.
+ * What the OCR stage needs from an installed recogniser: the engine to read with, an optional
+ * paired-measurement probe that sees the exact crop the stage is about to read, and the manager that
+ * can add the accurate model to a build that shipped with the bundled one.
  */
 data class OcrInstallation(
     val engine: OcrEngine,
     val ab: OcrAbProbe? = null,
+    val models: OcrModelManager = NoOcrModels,
 )
+
+/** The manager for a build with no installer: nothing to offer, nothing to cancel. */
+object NoOcrModels : OcrModelManager {
+    override val state: kotlinx.coroutines.flow.StateFlow<OcrModelState> =
+        kotlinx.coroutines.flow.MutableStateFlow(OcrModelState.Unsupported)
+    override val deferred: kotlinx.coroutines.flow.StateFlow<Boolean> =
+        kotlinx.coroutines.flow.MutableStateFlow(false)
+    override val policy: OcrModelPolicy get() = OcrModelPolicy.AUTO
+    override val requiredBytes: Long get() = 0L
+    override val remainingBytes: Long get() = 0L
+    override fun startInstall() = Unit
+    override fun cancel() = Unit
+    override fun defer() = Unit
+    override fun discardPartial() = Unit
+    override fun uninstall() = Unit
+    override fun setPolicy(policy: OcrModelPolicy) = Unit
+}
 
 /**
  * A paired measurement hook. The OCR stage hands it the crop it was going to read anyway, so two

@@ -28,8 +28,8 @@ android {
         applicationId = "dev.videosub.vi"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.0.0-beta.3"
+        versionCode = 7
+        versionName = "1.0.0-beta.4"
     }
 
     // ML Kit ships native libraries per ABI; 64-bit phones are the target and 32-bit still matters
@@ -66,12 +66,14 @@ android {
     }
 
     defaultConfig {
-        // Which PP-OCR model set is bundled. `tiny` is what ships; `-PocrModelSet=small` bundles the
-        // accurate 31 MB set without touching code.
+        // Which PP-OCR models are bundled. `tiered` (the default) ships the bundled recogniser and
+        // reads with the downloaded accurate one once the installer has put it in place; `tiny` pins
+        // the bundled tier, and `small` bundles the accurate 31 MB set for a build that must not
+        // depend on a download at all.
         buildConfigField(
             "String",
             "OCR_MODEL_SET",
-            "\"${providers.gradleProperty("ocrModelSet").orElse("tiny").get()}\"",
+            "\"${providers.gradleProperty("ocrModelSet").orElse("tiered").get()}\"",
         )
     }
 
@@ -100,11 +102,14 @@ android {
     }
 }
 
-// The screenshot and layout-audit tests host a ComponentActivity from ui-test-manifest, which only
-// exists in the debug variant. Running them twice buys nothing and would fail in release.
+// The screenshot, layout-audit and dialog tests host a ComponentActivity from ui-test-manifest, which
+// only exists in the debug variant. Running them twice buys nothing and would fail in release.
 tasks.withType<Test>().configureEach {
     if (name.contains("Release")) {
-        filter { excludeTestsMatching("dev.videosub.vi.ui.*") }
+        filter {
+            excludeTestsMatching("dev.videosub.vi.ui.*")
+            excludeTestsMatching("dev.videosub.vi.ocr.OcrModelPromptTest")
+        }
     }
 }
 

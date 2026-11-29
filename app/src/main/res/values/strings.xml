@@ -159,4 +159,20 @@
     <string name="srt_saved">Đã lưu tệp phụ đề</string>
     <string name="srt_failed">Không lưu được tệp phụ đề</string>
     <string name="close">Đóng</string>
+
+    <!-- OCR model download -->
+    <string name="ocr_model_title">Mô hình chính xác</string>
+    <string name="ocr_model_subtitle">Bản đầy đủ của PP-OCRv6</string>
+    <string name="ocr_model_offer">Đọc chữ tốt hơn bản có sẵn: 2,50 %% so với 3,89 %% lỗi ký tự trên bộ mẫu của ứng dụng. Cần tải thêm %1$s.</string>
+    <string name="ocr_model_offline_note">Không tải thì video vẫn được xử lý bằng mô hình có sẵn, không cần mạng.</string>
+    <string name="ocr_model_resume">Lần tải trước dừng giữa chừng. %1$s đã có trên máy, chỉ cần tải thêm %2$s.</string>
+    <string name="ocr_model_progress">Đang tải %1$s / %2$s (%3$d%%). Có thể huỷ bất cứ lúc nào.</string>
+    <string name="ocr_model_verifying">Đang kiểm tra kích thước và mã băm của mô hình…</string>
+    <string name="ocr_model_installed">Đã cài mô hình chính xác. Lần đọc tiếp theo dùng PP-OCRv6 small.</string>
+    <string name="ocr_model_failed">Tải không thành công: %1$s</string>
+    <string name="ocr_model_bundled_fallback">Video vẫn được xử lý bằng mô hình có sẵn.</string>
+    <string name="ocr_model_not_retryable">Lỗi này sẽ lặp lại nếu tải lại, nên ứng dụng không thử nữa.</string>
+    <string name="ocr_model_download">Tải %1$s</string>
+    <string name="ocr_model_download_resume">Tải tiếp %1$s</string>
+    <string name="ocr_model_later">Để sau</string>
 </resources>
