@@ -67,9 +67,11 @@ class AppContainer(context: Context) {
     )
     val bands = BandStore(appContext)
 
-    private val ocr = MlKitSubtitleOcr(appContext, { lowRam }) { message ->
-        sessionLog.note("ocr", message)
-    }
+    private val ocr = MlKitSubtitleOcr(
+        context = appContext,
+        lowRamDevice = { lowRam },
+        onNote = { message -> sessionLog.note("ocr", message) },
+    )
 
     /** Scripts offered in the review screen: auto-guess plus every bundled recogniser. */
     val scripts: List<OcrScript> = listOf(OcrScript.AUTO) + ocr.supportedScripts
