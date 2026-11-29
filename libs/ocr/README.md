@@ -32,8 +32,9 @@ compiles and unit-tests on a plain JVM without a native library, and the two pla
 only in which runtime artifact they link.
 
 ```bash
-./gradlew -p libs/ocr :test :jvm:test     # 21 core tests + 5 end-to-end, no Android SDK needed
-./gradlew -p libs/ocr test                # adds :android, needs ANDROID_HOME like the app does
+./gradlew -p libs/ocr :test :jvm:test          # 28 core + 6 end-to-end, no Android SDK needed
+./gradlew -p libs/ocr test                     # adds :android, needs ANDROID_HOME like the app
+./gradlew -p libs/ocr :android:testDebugUnitTest   # 6 resume/verification tests on the JVM
 ./gradlew -p libs/ocr :android:assembleRelease [-PocrRuntime=mobile]
 ```
 
@@ -150,12 +151,26 @@ python3 libs/ocr/tools/fetch_models.py --out libs/ocr/models-extra --set small
 
 ### Asking the person for the download
 
+The default host is this repository's own release (`ocr-models-v6`), not a third-party CDN: the person
+using the app is in Vietnam, where ModelScope is not reliably reachable, and a 21 MB download that
+times out is a feature that does not exist. The upstream copy stays available as
+`v6RecSmallFromModelScope`, with the same size and hash pinned. Licence and attribution for every
+weight are in [MODEL-LICENSES.md](MODEL-LICENSES.md).
+
 `ModelInstaller.requiredBytes` is 21 234 383 — a constant, available before anything is fetched, so
-the prompt can say "21 MB" rather than discovering it. `install()` is a suspend function: cancelling
-its coroutine aborts the transfer and deletes the partial file. `state` walks
-`Available(bytes) -> Downloading(got, total) -> Verifying -> Installed | Failed(retryable)`, and a
-`Failed` leaves the engine running on the bundled tier. Nothing here fires unless `install()` is
-called; there is no background fetch and no telemetry.
+the prompt can say "21 MB" rather than discovering it — and `remainingBytes` is what a *second*
+attempt still has to move.
+
+`install()` is suspend and **resumable**: an interrupted transfer keeps its `.part` file, and the next
+call asks the server for the remainder with a `Range` request instead of starting over, so a phone
+that loses a metered connection does not pay for the same bytes twice. A `200` response to a ranged
+request means the server ignored it, and the file is restarted rather than corrupted by appending.
+Cancelling the coroutine stops the transfer and keeps the bytes for a later resume; `discardPartial()`
+throws them away. `state` walks
+`Available(remaining) -> Downloading(got, total) -> Verifying -> Installed`, with `Interrupted(bytesKept)`
+for a stoppable loss and `Failed(retryable)` for a real refusal — and every non-installed state leaves
+the engine running on the bundled tier. Nothing here fires unless `install()` is called; there is no
+background fetch and no telemetry.
 
 ### Which engine is talking
 

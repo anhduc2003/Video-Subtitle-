@@ -46,6 +46,7 @@ val ocrRuntime: String = (findProperty("ocrRuntime") as String?) ?: "full"
 dependencies {
     api(project(":"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    testImplementation("junit:junit:4.13.2")
     when (ocrRuntime) {
         "mobile" -> implementation("com.microsoft.onnxruntime:onnxruntime-mobile:1.18.0")
         "full" -> implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
