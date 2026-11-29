@@ -67,6 +67,46 @@ that dictionary, and no Korean model is bundled — `recognize(..., Script.KOREA
 `IllegalStateException` until one is dropped into `filesDir/ocr-models/` (the source is an overlay:
 a downloaded model wins over the bundled one).
 
+## Wiring it into the app
+
+The library is not included anywhere yet — it ships as its own Gradle build, like `libs/detect` and
+`libs/translate`, so the app thread decides when it lands. Three edits, none of them in this
+directory:
+
+```kotlin
+// settings.gradle.kts (repository root) — alongside the existing includeBuild blocks
+includeBuild("libs/ocr") {
+    dependencySubstitution {
+        substitute(module("dev.videosub:ocr-android")).using(project(":android"))
+    }
+}
+```
+
+```kotlin
+// app/build.gradle.kts
+dependencies {
+    implementation("dev.videosub:ocr-android")   // -> libs/ocr :android, which carries the core
+}
+```
+
+```kotlin
+// the call site, replacing the ML Kit recognition call
+val engine = PpOcrEngine.create(context, Script.CHINESE)          // suspend; show progress
+val lines = engine.recognize(bitmap, Script.CHINESE).lines        // per crop
+```
+
+Notes that will save a debugging session:
+
+- The models land in the app's **assets root** (`assets/PP-OCRv6_det_tiny.onnx`), because AGP
+  packages a source directory flat. That is why `AssetModelSource` takes bare file names.
+- `:android` needs `ANDROID_HOME` (or `local.properties`) like the app itself; its `compileSdk`
+  is 35.
+- Adding `libs/ocr` to the app increases the APK by the amounts in [APK cost](#apk-cost) — read that
+  section before turning it on in a release build. `-PocrRuntime=mobile` is the switch that fits
+  the budget; the default is the runtime the benchmark was measured on.
+- The engine and ML Kit can coexist: wrap the existing ML Kit path in `OcrEngine` and hand both to
+  `OcrAbRunner` to get per-engine mean/p50/p95 from one pass over a real video.
+
 ## Models
 
 | file | size | what |
