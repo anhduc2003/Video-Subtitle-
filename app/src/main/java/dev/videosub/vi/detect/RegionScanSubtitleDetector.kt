@@ -2,6 +2,7 @@ package dev.videosub.vi.detect
 
 import android.content.Context
 import dev.videosub.vi.pipeline.CueBox
+import dev.videosub.vi.pipeline.DominantBand
 import dev.videosub.vi.pipeline.SubtitleBand
 import dev.videosub.vi.pipeline.SubtitleBox
 import dev.videosub.vi.pipeline.SubtitleDetector
@@ -128,14 +129,22 @@ class RegionScanSubtitleDetector(
         }
 
         val confidence = confidences.average().toFloat()
-        val band = medianBand(observations, histogram, histogramTotal, frameHeight, confidence)
+        // A sticker, handle or channel bug is tracked as readily as the caption. Keep the band that
+        // holds the most screen time and drop the furniture before OCR and the renderer see it.
+        val tracks = buildTracks(observations, info.durationMs)
+        val kept = DominantBand.select(tracks)
+        val keptBoxes = kept.flatMap { track -> track.boxes }
+        if (kept.size != tracks.size) {
+            onNote("detect: kept ${kept.size} of ${tracks.size} tracks, dropped ${tracks.size - kept.size} outside the caption band")
+        }
+        val band = medianBand(keptBoxes, histogram, histogramTotal, frameHeight, confidence)
         priorBand = SubtitleBox.fromBand(band)
         onNote(
             "detect: band ${"%.3f".format(band.top)}..${"%.3f".format(band.bottom)} " +
                 "confidence ${"%.3f".format(confidence)}",
         )
         SubtitleTimeline(
-            tracks = buildTracks(observations, info.durationMs),
+            tracks = kept,
             fallbackBand = band,
             confidence = confidence,
             cueTracks = false,

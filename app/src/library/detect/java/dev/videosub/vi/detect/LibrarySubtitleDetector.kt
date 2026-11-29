@@ -6,8 +6,8 @@ import dev.videosub.detect.CueTrack
 import dev.videosub.detect.SubtitleTracker
 import dev.videosub.detect.TrackerConfig
 import dev.videosub.vi.pipeline.CueBox
+import dev.videosub.vi.pipeline.DominantBand
 import dev.videosub.vi.pipeline.InputLimits
-import dev.videosub.vi.pipeline.SubtitleBand
 import dev.videosub.vi.pipeline.SubtitleBox
 import dev.videosub.vi.pipeline.SubtitleDetector
 import dev.videosub.vi.pipeline.SubtitleTimeline
@@ -137,35 +137,21 @@ class LibrarySubtitleDetector(
                 boxes = cue.boxes.map { sample -> CueBox(sample.timeMs, normalized(sample.box)) },
             )
         }
+        // A video can hold a caption and a sticker at the same time. Reading and masking both
+        // replaces the sticker and leaves the caption alone, so only the band the subtitles live in
+        // survives.
+        val kept = DominantBand.select(tracks)
+        if (kept.size != tracks.size) {
+            onNote("detect: kept ${kept.size} of ${tracks.size} tracks, dropped ${tracks.size - kept.size} outside the caption band")
+        }
         return SubtitleTimeline(
-            tracks = tracks,
-            fallbackBand = medianBand(cues, width, height, confidence),
+            tracks = kept,
+            fallbackBand = DominantBand.band(kept, confidence),
             confidence = confidence,
             // These tracks are complete cue windows, so OCR reads one frame per cue instead of
             // scanning every sampled frame again.
             cueTracks = true,
             analyzedFrames = session.framesAnalyzed.toInt(),
         )
-    }
-
-    /** The band the review screen starts from: the median caption position over the whole video. */
-    private fun medianBand(
-        cues: List<CueTrack>,
-        width: Int,
-        height: Int,
-        confidence: Float,
-    ): SubtitleBand {
-        val tops = cues.map { it.stableBox.top }.sorted()
-        val bottoms = cues.map { it.stableBox.bottom }.sorted()
-        val middle = cues.size / 2
-        val top = tops[middle].toFloat() / height
-        val bottom = bottoms[middle].toFloat() / height
-        return SubtitleBand(
-            left = 0.02f,
-            top = top,
-            right = 0.98f,
-            bottom = bottom.coerceAtLeast(top + SubtitleBand.MIN_HEIGHT_FRACTION),
-            confidence = confidence,
-        ).clampToFrame()
     }
 }
