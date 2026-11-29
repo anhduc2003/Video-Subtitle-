@@ -215,7 +215,7 @@ private fun processingData() = ProcessingData(
     stageIndex = 1,
     steps = listOf(
         "Tìm vùng phụ đề",
-        "Đọc phụ đề",
+        "Đọc chữ",
         "Dịch sang tiếng Việt",
         "Ghép video",
     ),
@@ -234,6 +234,7 @@ private fun resultData() = ResultData(
     duration = "11:07",
     cueCount = 424,
     savedLabel = "Đã lưu vào Thư viện",
+    primaryLabel = "Mở video",
 )
 
 private fun failureResult() = ResultData(

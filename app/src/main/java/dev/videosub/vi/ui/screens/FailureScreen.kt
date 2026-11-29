@@ -45,34 +45,27 @@ fun FailureScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 28.dp),
+            .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        AppMark(size = 46.dp)
+        Spacer(Modifier.height(20.dp))
         Box(
             modifier = Modifier
-                .size(72.dp)
+                .size(38.dp)
                 .clip(VShape.chip)
-                .background(colors.surface)
-                .padding(2.dp),
+                .background(colors.warning.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(VShape.chip)
-                    .background(colors.warning.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.FolderOff,
-                    contentDescription = null,
-                    tint = colors.warning,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
+            Icon(
+                imageVector = Icons.Rounded.FolderOff,
+                contentDescription = null,
+                tint = colors.warning,
+                modifier = Modifier.size(19.dp),
+            )
         }
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(18.dp))
         Text(
             text = data.title,
             style = VType.title,

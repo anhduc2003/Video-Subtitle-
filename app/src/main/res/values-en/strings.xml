@@ -12,7 +12,6 @@
     <string name="home_empty_body">Finished videos will show up here. The original stays untouched — the app only adds a new file.</string>
     <string name="home_privacy_offline">Runs entirely on this phone, nothing is sent anywhere.</string>
     <string name="home_privacy_online">The video is processed on your phone; only the text goes to the translation service you pick.</string>
-    <string name="home_engine_note">Translating with %1$s.</string>
     <string name="recent_detail">%1$d lines · %2$s</string>
     <string name="back_home">Back to start</string>
     <string name="home_crash_title">The last run stopped</string>
@@ -28,6 +27,7 @@
     <string name="band_detected">Subtitle region found</string>
     <string name="band_detecting">Looking for the subtitle region…</string>
     <string name="band_manual">You placed the region yourself</string>
+    <string name="band_hint">Drag the box to move it, drag a corner to resize it.</string>
     <string name="band_missing">No text in this box — drag it onto the subtitle line</string>
     <string name="detect_again">Find again</string>
     <string name="label_language">Subtitle language</string>
@@ -104,7 +104,6 @@
 
     <!-- Result -->
     <string name="result_title">Done</string>
-    <string name="result_sub">%1$d Vietnamese lines · %2$s</string>
     <string name="result_hold_hint">Hold or drag to see the original</string>
     <string name="stat_size">Size</string>
     <string name="stat_duration">Duration</string>
@@ -134,13 +133,12 @@
     <string name="error_unsupported_codec">This phone cannot decode this video format.</string>
     <string name="error_empty">The video is empty or still downloading.</string>
     <string name="error_no_access">No permission to read the file</string>
-    <string name="error_no_access_body">The app only reads the file you pick. Press Choose again and pick the video once more.</string>
+    <string name="error_no_access_body">The app only reads the file you pick. Please pick the video again.</string>
     <string name="error_generic">Something unexpected happened.</string>
     <string name="pick_again">Choose again</string>
     <string name="cancel_notice">Cancelled</string>
     <string name="share_unsupported">No app can share this video</string>
     <string name="srt_saved">Subtitle file saved</string>
     <string name="srt_failed">Could not save the subtitle file</string>
-    <string name="saved">Saved</string>
     <string name="close">Close</string>
 </resources>

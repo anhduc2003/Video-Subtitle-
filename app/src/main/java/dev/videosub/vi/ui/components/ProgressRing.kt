@@ -68,24 +68,13 @@ fun ProgressRing(
             val radius = size.width / 2f - inset
 
             drawCircle(
-                color = colors.hairline,
+                color = colors.track,
                 radius = radius,
                 center = center,
                 style = Stroke(width = strokePx),
             )
 
             if (clamped > 0.001f) {
-                // The glow sits on the same circle as the track; anything wider reads as a second,
-                // misregistered ring.
-                drawArc(
-                    color = colors.accent.copy(alpha = 0.16f),
-                    startAngle = -90f,
-                    sweepAngle = 360f * clamped,
-                    useCenter = false,
-                    topLeft = Offset(inset, inset),
-                    size = arcSize,
-                    style = Stroke(width = strokePx * 2.6f, cap = StrokeCap.Round),
-                )
                 drawArc(
                     brush = Brush.linearGradient(
                         colors = listOf(colors.accentWarm, colors.accent, colors.accentWarm),
@@ -101,16 +90,17 @@ fun ProgressRing(
                 )
             }
 
-            // The bead: a point of light travelling the track, so the screen breathes between progress
-            // updates.
-            val angle = Math.toRadians(spin.toDouble())
+            // The bead rides the head of the arc while there is progress, and circles the track when
+            // there is none: it always says "the app is doing something", never "here is a stray dot".
+            val headDegrees = if (clamped > 0.02f) -90f + 360f * clamped else spin
+            val angle = Math.toRadians(headDegrees.toDouble())
             val beadCenter = Offset(
                 x = center.x + (radius * cos(angle)).toFloat(),
                 y = center.y + (radius * sin(angle)).toFloat(),
             )
             drawCircle(
-                color = colors.accent.copy(alpha = 0.20f),
-                radius = strokePx * 1.5f,
+                color = colors.accent.copy(alpha = 0.18f),
+                radius = strokePx * 1.15f,
                 center = beadCenter,
             )
             drawCircle(

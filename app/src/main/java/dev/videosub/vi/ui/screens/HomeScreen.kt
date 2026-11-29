@@ -47,7 +47,7 @@ import dev.videosub.vi.ui.components.AppCard
 import dev.videosub.vi.ui.components.Eyebrow
 import dev.videosub.vi.ui.components.GlowCard
 import dev.videosub.vi.ui.components.IconBubble
-import dev.videosub.vi.ui.components.QuietButton
+import dev.videosub.vi.ui.components.SecondaryButton
 import dev.videosub.vi.ui.components.SectionHeader
 import dev.videosub.vi.ui.model.CrashNotice
 import dev.videosub.vi.ui.model.HomeData
@@ -368,12 +368,11 @@ private fun CrashBanner(notice: CrashNotice, onShare: () -> Unit, onDismiss: () 
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(2.dp))
-                QuietButton(
+                Spacer(Modifier.height(8.dp))
+                SecondaryButton(
                     text = stringResource(R.string.home_crash_share),
                     onClick = onShare,
-                    tint = colors.textSecondary,
-                    horizontalPadding = 0.dp,
+                    compact = true,
                 )
             }
             Box(

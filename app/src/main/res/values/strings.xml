@@ -12,7 +12,6 @@
     <string name="home_empty_body">Video bạn dịch xong sẽ nằm ở đây. Bản gốc vẫn còn nguyên — app chỉ thêm một tệp mới.</string>
     <string name="home_privacy_offline">Chạy hoàn toàn trên máy, không gửi gì lên mạng.</string>
     <string name="home_privacy_online">Video xử lý trên máy; chỉ phần chữ được gửi tới nguồn dịch bạn chọn.</string>
-    <string name="home_engine_note">Đang dịch bằng %1$s.</string>
     <string name="recent_detail">%1$d câu · %2$s</string>
     <string name="back_home">Về trang chính</string>
     <string name="home_crash_title">Lần chạy trước bị dừng</string>
@@ -28,6 +27,7 @@
     <string name="band_detected">Đã khoanh đúng vùng phụ đề</string>
     <string name="band_detecting">Đang tìm vùng phụ đề…</string>
     <string name="band_manual">Bạn đang tự đặt vùng phụ đề</string>
+    <string name="band_hint">Kéo khung để di chuyển, kéo một góc để đổi kích thước.</string>
     <string name="band_missing">Không thấy chữ trong khung — kéo để bao đúng dòng phụ đề</string>
     <string name="detect_again">Tìm lại</string>
     <string name="label_language">Ngôn ngữ phụ đề</string>
@@ -104,7 +104,6 @@
 
     <!-- Result -->
     <string name="result_title">Xong rồi</string>
-    <string name="result_sub">%1$d câu tiếng Việt · %2$s</string>
     <string name="result_hold_hint">Giữ hoặc kéo để xem bản gốc</string>
     <string name="stat_size">Dung lượng</string>
     <string name="stat_duration">Thời lượng</string>
@@ -134,13 +133,12 @@
     <string name="error_unsupported_codec">Máy không giải mã được định dạng video này.</string>
     <string name="error_empty">Video rỗng hoặc chưa tải xong.</string>
     <string name="error_no_access">Chưa được phép đọc tệp</string>
-    <string name="error_no_access_body">App chỉ đọc đúng tệp bạn chọn. Bấm Chọn lại rồi chọn video một lần nữa.</string>
+    <string name="error_no_access_body">Ứng dụng chỉ đọc đúng tệp bạn chọn. Hãy chọn lại video.</string>
     <string name="error_generic">Đã xảy ra lỗi không mong muốn.</string>
     <string name="pick_again">Chọn lại</string>
     <string name="cancel_notice">Đã huỷ</string>
     <string name="share_unsupported">Không có ứng dụng nào để chia sẻ video</string>
     <string name="srt_saved">Đã lưu tệp phụ đề</string>
     <string name="srt_failed">Không lưu được tệp phụ đề</string>
-    <string name="saved">Đã lưu</string>
     <string name="close">Đóng</string>
 </resources>

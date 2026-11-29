@@ -25,8 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -37,18 +35,6 @@ import dev.videosub.vi.ui.theme.LocalAppColors
 import dev.videosub.vi.ui.theme.VMotion
 import dev.videosub.vi.ui.theme.VShape
 import dev.videosub.vi.ui.theme.VType
-
-/** A soft top highlight, the way a physical button catches light. Cheap, and it sells the gradient. */
-private fun Modifier.topSheen(alpha: Float): Modifier = drawBehind {
-    drawRect(
-        brush = Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = alpha), Color.Transparent),
-            startY = 0f,
-            endY = size.height * 0.5f,
-        ),
-        size = Size(size.width, size.height * 0.5f),
-    )
-}
 
 /**
  * The one primary action per screen: a pill filled with the subtitle-highlight gradient. Pressing
@@ -82,9 +68,7 @@ fun PrimaryButton(
             .clip(VShape.pill)
             .then(
                 if (enabled) {
-                    Modifier
-                        .background(colors.accentBrush)
-                        .topSheen(0.10f)
+                    Modifier.background(colors.accentBrush)
                 } else {
                     Modifier
                         .background(colors.hairline)
@@ -102,6 +86,7 @@ fun PrimaryButton(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 20.dp),
         ) {
             if (icon != null) {
                 Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(19.dp))
@@ -119,6 +104,7 @@ fun SecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    compact: Boolean = false,
 ) {
     val colors = LocalAppColors.current
     val interaction = remember { MutableInteractionSource() }
@@ -130,7 +116,7 @@ fun SecondaryButton(
     )
     Box(
         modifier = modifier
-            .height(56.dp)
+            .height(if (compact) 36.dp else 56.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -141,12 +127,25 @@ fun SecondaryButton(
             .clickable(interactionSource = interaction, indication = ripple(color = colors.textPrimary), onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = if (compact) 14.dp else 22.dp),
+        ) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(19.dp))
-                Spacer(Modifier.width(8.dp))
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = colors.textPrimary,
+                    modifier = Modifier.size(if (compact) 15.dp else 19.dp),
+                )
+                Spacer(Modifier.width(7.dp))
             }
-            Text(text = text, style = VType.button, color = colors.textPrimary, maxLines = 1)
+            Text(
+                text = text,
+                style = if (compact) VType.buttonSmall else VType.button,
+                color = colors.textPrimary,
+                maxLines = 1,
+            )
         }
     }
 }

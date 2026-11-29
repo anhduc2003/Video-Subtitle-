@@ -149,7 +149,7 @@ fun SectionHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(text = title, style = VType.title, color = LocalAppColors.current.textPrimary)
+        Text(text = title, style = VType.titleSmall, color = LocalAppColors.current.textPrimary)
         trailing?.invoke()
     }
 }

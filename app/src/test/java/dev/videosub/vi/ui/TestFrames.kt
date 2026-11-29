@@ -101,20 +101,36 @@ object TestFrames {
                     setShadowLayer(textSize * 0.10f, 0f, textSize * 0.05f, 0xE6000000.toInt())
                 }
             }
-            val baseline = height * 0.885f
+            val maxWidth = width * 0.82f
+            val words = line.split(" ")
+            val lines = mutableListOf<String>()
+            var current = ""
+            words.forEach { word ->
+                val candidate = if (current.isEmpty()) word else "$current $word"
+                if (text.measureText(candidate) > maxWidth && current.isNotEmpty()) {
+                    lines += current
+                    current = word
+                } else {
+                    current = candidate
+                }
+            }
+            if (current.isNotEmpty()) lines += current
+            val baselineStart = height * 0.885f - (lines.size - 1) * textSize * 1.12f
             if (masked) {
                 val metrics = text.fontMetrics
                 val boxHeight = (metrics.descent - metrics.ascent) + textSize * 0.42f
                 val box = RectF(
-                    width * 0.10f,
-                    baseline + metrics.ascent - textSize * 0.21f,
-                    width * 0.90f,
-                    baseline + metrics.descent + textSize * 0.21f,
+                    width * 0.08f,
+                    baselineStart + metrics.ascent - textSize * 0.21f,
+                    width * 0.92f,
+                    height * 0.885f + metrics.descent + textSize * 0.21f,
                 )
                 val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xCC000000.toInt() }
                 canvas.drawRoundRect(box, boxHeight * 0.28f, boxHeight * 0.28f, maskPaint)
             }
-            canvas.drawText(line, width / 2f, baseline, text)
+            lines.forEachIndexed { index, textLine ->
+                canvas.drawText(textLine, width / 2f, baselineStart + index * textSize * 1.12f, text)
+            }
         }
 
         return bitmap.asImageBitmap()
@@ -148,11 +164,6 @@ object TestFrames {
             )
         }
         canvas.drawRect(0f, 0f, 528f, 296f, warm)
-        val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE6FFB84D.toInt() }
-        canvas.drawRoundRect(0f, 0f, 0f, 0f, 0f, 0f, bar)
-        canvas.drawRoundRect(RectF(20f, 236f, 246f, 248f), 6f, 6f, bar)
-        bar.color = 0xB3FF6B4A.toInt()
-        canvas.drawRoundRect(RectF(20f, 258f, 160f, 270f), 6f, 6f, bar)
         return bitmap.asImageBitmap()
     }
 }

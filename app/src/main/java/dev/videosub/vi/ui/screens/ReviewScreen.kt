@@ -97,18 +97,15 @@ fun ReviewScreen(
                 frameWidth = maxFrameHeight * ratio
             }
 
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp),
-            ) {
+            Column(Modifier.fillMaxSize()) {
                 AppTopBar(
                     title = stringResource(R.string.review_title),
                     subtitle = data.videoName,
                     onBack = onBack,
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
                 Spacer(Modifier.height(10.dp))
-                Box(Modifier.fillMaxWidth()) {
+                Box(Modifier.padding(horizontal = 16.dp)) {
                     VideoStage(
                         aspectRatio = ratio,
                         modifier = Modifier
@@ -149,6 +146,7 @@ fun ReviewScreen(
 
                 Spacer(Modifier.height(11.dp))
                 StatusLine(
+                    modifier = Modifier.padding(horizontal = 16.dp),
                     text = bandStatusText(data.bandState),
                     tone = when (data.bandState) {
                         BandState.DETECTED -> StatusTone.GOOD
@@ -169,9 +167,25 @@ fun ReviewScreen(
                     },
                 )
 
-                Spacer(Modifier.height(16.dp))
-                LabeledBlock(label = stringResource(R.string.label_language)) {
-                    ChipRow {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.band_hint),
+                    style = VType.caption,
+                    color = colors.textMuted,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                Spacer(Modifier.height(15.dp))
+                LabeledBlock(
+                    label = stringResource(R.string.label_language),
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                ) {
+                    Spacer(Modifier.height(1.dp))
+                }
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth()) {
+                    ChipRow(
+                        modifier = Modifier.padding(start = 16.dp),
+                    ) {
                         data.languages.forEach { language ->
                             ChoiceChip(
                                 label = language.label,
@@ -182,8 +196,11 @@ fun ReviewScreen(
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
-                LabeledBlock(label = stringResource(R.string.label_engine)) {
+                Spacer(Modifier.height(15.dp))
+                LabeledBlock(
+                    label = stringResource(R.string.label_engine),
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                ) {
                     SelectorChip(
                         value = data.engine.label,
                         hint = data.engine.badge,
@@ -193,6 +210,7 @@ fun ReviewScreen(
 
                 if (data.problem != null) {
                     Spacer(Modifier.height(14.dp))
+                    Box(Modifier.padding(horizontal = 16.dp)) {
                     ProblemCard(
                         title = data.problem.title,
                         message = data.problem.message,
@@ -206,9 +224,10 @@ fun ReviewScreen(
                             onRetryDetection
                         },
                     )
+                    }
                 } else {
                     Spacer(Modifier.height(14.dp))
-                    AppCard(padding = 0.dp) {
+                    AppCard(padding = 0.dp, modifier = Modifier.padding(horizontal = 16.dp)) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -240,20 +259,24 @@ fun ReviewScreen(
                     }
                 }
 
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.weight(0.55f))
                 Text(
                     text = data.estimate,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
                     style = VType.caption,
                     color = colors.textMuted,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.weight(0.2f))
                 PrimaryButton(
                     text = stringResource(R.string.start_cta),
                     onClick = onStart,
                     enabled = data.canStart,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
                 )
                 Spacer(Modifier.height(9.dp))
                 Text(
@@ -261,7 +284,9 @@ fun ReviewScreen(
                     style = VType.caption,
                     color = colors.textMuted,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
                 )
                 Spacer(Modifier.height(14.dp))
             }

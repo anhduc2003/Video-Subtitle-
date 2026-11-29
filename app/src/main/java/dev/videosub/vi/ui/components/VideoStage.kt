@@ -2,6 +2,7 @@ package dev.videosub.vi.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -51,7 +52,8 @@ fun VideoStage(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(cornerRadius))
-            .background(colors.videoBase),
+            .background(colors.videoBase)
+            .border(1.dp, colors.hairline, RoundedCornerShape(cornerRadius)),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -229,6 +231,7 @@ fun CompareFrame(
         modifier = modifier
             .clip(RoundedCornerShape(cornerRadius))
             .background(colors.videoBase)
+            .border(1.dp, colors.hairline, RoundedCornerShape(cornerRadius))
             .pointerInput(Unit) {
                 val slop = 6.dp.toPx()
                 awaitEachGesture {
@@ -265,7 +268,10 @@ fun CompareFrame(
         ) { before() }
 
         Canvas(Modifier.fillMaxSize()) {
-            val x = size.width * fraction.coerceIn(0f, 1f)
+            val edge = size.width * fraction.coerceIn(0f, 1f)
+            // The split lives at `edge`; the grabber stays whole even when the split sits on an edge,
+            // otherwise the control clips itself at exactly the position it starts from.
+            val x = edge.coerceIn(26.dp.toPx(), size.width - 26.dp.toPx())
             drawLine(
                 color = Color.Black.copy(alpha = 0.35f),
                 start = Offset(x, 0f),
@@ -301,16 +307,18 @@ fun CompareFrame(
             )
         }
 
-        Text(
-            text = "Gốc",
-            style = VType.caption,
-            color = Color.White,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(10.dp)
-                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50))
-                .padding(horizontal = 9.dp, vertical = 4.dp),
-        )
+        if (fraction > 0.06f) {
+            Text(
+                text = "Gốc",
+                style = VType.caption,
+                color = Color.White,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(10.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50))
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
+            )
+        }
         Text(
             text = "Đã dịch",
             style = VType.caption,

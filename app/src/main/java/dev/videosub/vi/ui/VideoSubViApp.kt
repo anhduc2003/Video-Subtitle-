@@ -212,6 +212,9 @@ fun VideoSubViApp(container: AppContainer) {
                             duration = state.result.info.readableDuration,
                             cueCount = state.result.cues.size,
                             savedLabel = stringResource(R.string.result_saved),
+                            // The pipeline writes the export into the gallery before the result screen,
+                            // so the primary action opens it. A result that arrives unpublished keeps the
+                            // "save" wording.
                             primaryLabel = stringResource(R.string.open_video),
                         ),
                         onSave = viewModel::saveResult,

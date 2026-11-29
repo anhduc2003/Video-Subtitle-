@@ -20,6 +20,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Compare
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
@@ -69,14 +71,14 @@ fun ResultScreen(
     modifier: Modifier = Modifier,
     showLog: Boolean = false,
 ) {
-    var fraction by remember { mutableFloatStateOf(1f) }
+    var fraction by remember { mutableFloatStateOf(0f) }
     var holding by remember { mutableStateOf(false) }
     var logOpen by remember(showLog) { mutableStateOf(showLog) }
     val colors = LocalAppColors.current
 
     Box(modifier = modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val frameHeight = (maxHeight * 0.42f).coerceIn(190.dp, 330.dp)
+            val frameHeight = (maxHeight * 0.46f).coerceIn(200.dp, 372.dp)
             Column(
                 Modifier
                     .fillMaxSize()
@@ -102,7 +104,7 @@ fun ResultScreen(
                 Spacer(Modifier.height(14.dp))
                 if (data.failure == null) {
                     CompareFrame(
-                        fraction = if (holding) 0.03f else fraction,
+                        fraction = if (holding) 1f else fraction,
                         onFractionChange = { fraction = it },
                         onHoldChange = { holding = it },
                         modifier = Modifier
@@ -158,32 +160,35 @@ fun ResultScreen(
                         }
                     }
                 } else {
-                    FailurePanel(data = data, onOpenLog = { logOpen = true })
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Column {
+                            FailurePanel(data = data, onOpenLog = { logOpen = true })
+                        }
+                    }
                 }
 
-                Spacer(Modifier.weight(1f))
-                if (data.failure == null) {
-                    if (data.savedLabel != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(6.dp)
-                                    .clip(VShape.chip)
-                                    .background(colors.success),
-                            )
-                            Spacer(Modifier.width(7.dp))
-                            Text(
-                                text = data.savedLabel,
-                                style = VType.caption,
-                                color = colors.success,
-                            )
-                        }
-                        Spacer(Modifier.height(11.dp))
+                if (data.failure == null && data.savedLabel != null) {
+                    Spacer(Modifier.height(11.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(6.dp)
+                                .clip(VShape.chip)
+                                .background(colors.success),
+                        )
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            text = data.savedLabel,
+                            style = VType.caption,
+                            color = colors.success,
+                        )
                     }
+                }
+                if (data.failure == null) Spacer(Modifier.weight(1f))
+                if (data.failure == null) {
                     Row(Modifier.fillMaxWidth()) {
                         PrimaryButton(
                             text = data.primaryLabel,
@@ -207,6 +212,7 @@ fun ResultScreen(
                         QuietButton(
                             text = stringResource(R.string.export_srt),
                             onClick = onExportSrt,
+                            icon = Icons.Rounded.FileDownload,
                         )
                         Box(
                             Modifier
@@ -217,6 +223,7 @@ fun ResultScreen(
                         QuietButton(
                             text = stringResource(R.string.result_again),
                             onClick = onStartOver,
+                            icon = Icons.Rounded.Refresh,
                         )
                     }
                 } else {
@@ -299,7 +306,7 @@ private fun ResultHeader(
             modifier = Modifier
                 .size(40.dp)
                 .clip(VShape.chip)
-                .background(tint.copy(alpha = 0.14f)),
+                .background(tint.copy(alpha = 0.20f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

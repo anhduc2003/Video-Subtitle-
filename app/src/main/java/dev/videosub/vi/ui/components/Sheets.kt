@@ -182,7 +182,7 @@ fun OptionRow(
                 .size(22.dp)
                 .clip(CircleShape)
                 .background(if (selected) colors.accent else androidx.compose.ui.graphics.Color.Transparent)
-                .border(1.5.dp, if (selected) colors.accent else colors.hairlineStrong, CircleShape),
+                .border(1.5.dp, if (selected) colors.accent else colors.textMuted.copy(alpha = 0.55f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (selected) {
@@ -204,7 +204,9 @@ fun NoteText(text: String, modifier: Modifier = Modifier) {
         text = text,
         style = VType.caption,
         color = LocalAppColors.current.textMuted,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
     )
 }
 
