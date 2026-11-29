@@ -51,7 +51,12 @@ class ProviderRegistry(
             defaultBaseUrl = CloudProviderConfig.DEFAULT_BASE_URL,
             defaultModel = CloudProviderConfig.DEFAULT_MODEL,
             hintKey = "openai_compatible",
-            create = { config -> OpenAiCompatibleProvider({ config }, transport) },
+            create = { config ->
+                // libs/translate (its prompts, parser, batching and cache) when that branch is in
+                // the build; the app's own adapter otherwise.
+                TranslateLibrary.providerOrNull(config, transport)
+                    ?: OpenAiCompatibleProvider({ config }, transport)
+            },
         ),
         // Kiro's free tier is reached through its gateway (for example kRouter) running on the
         // person's computer, which exposes an OpenAI-compatible endpoint. That is the whole
@@ -67,7 +72,8 @@ class ProviderRegistry(
             defaultModel = KIRO_GATEWAY_DEFAULT_MODEL,
             hintKey = "kiro_gateway",
             create = { config ->
-                OpenAiCompatibleProvider({ config }, transport, id = KIRO_GATEWAY_ID)
+                TranslateLibrary.providerOrNull(config, transport, id = KIRO_GATEWAY_ID)
+                    ?: OpenAiCompatibleProvider({ config }, transport, id = KIRO_GATEWAY_ID)
             },
         ),
     )

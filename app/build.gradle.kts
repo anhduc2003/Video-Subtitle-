@@ -7,6 +7,14 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// The stage libraries (`libs/detect`, `libs/translate`) arrive on their own branches. Their adapter
+// sources are compiled only when the library is actually in the tree, so this branch builds, tests
+// and ships with or without them — the app simply falls back to its built-in detector and provider.
+val detectLibrary = rootProject.file("libs/detect/build.gradle.kts")
+val translateLibrary = rootProject.file("libs/translate/build.gradle.kts")
+val hasDetectLibrary = detectLibrary.isFile
+val hasTranslateLibrary = translateLibrary.isFile
+
 android {
     namespace = "dev.videosub.vi"
     compileSdk = 35
@@ -59,6 +67,16 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+
+    // One adapter at a time: the library-backed file when its library is present, the null-returning
+    // stub otherwise. Both declare the same object, so callers never see the difference.
+    sourceSets {
+        getByName("main") {
+            java.srcDir(if (hasDetectLibrary) "src/library/detect" else "src/library/detect-stub")
+            java.srcDir(if (hasTranslateLibrary) "src/library/translate" else "src/library/translate-stub")
+        }
+    }
+
 }
 
 kotlin {
@@ -95,6 +113,12 @@ dependencies {
     implementation(libs.mlkit.translate)
     implementation(libs.mlkit.language.id)
     implementation(libs.okhttp)
+
+
+    // Structural dependencies on the stage libraries; both are included builds, substituted to this
+    // repository's `libs/<name>` when the directory exists.
+    if (hasDetectLibrary) implementation("dev.videosub:detect:0.1.0")
+    if (hasTranslateLibrary) implementation("dev.videosub:translate:0.1.0")
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

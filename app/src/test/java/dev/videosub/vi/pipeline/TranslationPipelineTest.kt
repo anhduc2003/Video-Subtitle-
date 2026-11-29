@@ -51,7 +51,11 @@ class TranslationPipelineTest {
                 override suspend fun probe(uri: String) = ProbeResult.Success(info)
             },
             detector = object : SubtitleDetector {
-                override suspend fun detect(info: VideoInfo, onProgress: (Float) -> Unit): SubtitleTimeline {
+                override suspend fun detect(
+                    info: VideoInfo,
+                    onProgress: (Float) -> Unit,
+                    preview: Boolean,
+                ): SubtitleTimeline {
                     onProgress(0.5f)
                     onProgress(1f)
                     return SubtitleTimeline(
@@ -123,8 +127,11 @@ class TranslationPipelineTest {
                 override suspend fun probe(uri: String) = ProbeResult.Success(info)
             },
             detector = object : SubtitleDetector {
-                override suspend fun detect(info: VideoInfo, onProgress: (Float) -> Unit) =
-                    SubtitleTimeline(fallbackBand = fallbackBand)
+                override suspend fun detect(
+                    info: VideoInfo,
+                    onProgress: (Float) -> Unit,
+                    preview: Boolean,
+                ) = SubtitleTimeline(fallbackBand = fallbackBand)
 
                 override fun boxFinder() = TextBoxFinder { _, _, _ -> topBox }
             },
@@ -169,8 +176,11 @@ class TranslationPipelineTest {
                 override suspend fun probe(uri: String) = ProbeResult.Success(info)
             },
             detector = object : SubtitleDetector {
-                override suspend fun detect(info: VideoInfo, onProgress: (Float) -> Unit) =
-                    SubtitleTimeline(fallbackBand = fallbackBand)
+                override suspend fun detect(
+                    info: VideoInfo,
+                    onProgress: (Float) -> Unit,
+                    preview: Boolean,
+                ) = SubtitleTimeline(fallbackBand = fallbackBand)
 
                 override fun boxFinder() = TextBoxFinder { _, _, _ -> null }
             },
@@ -202,5 +212,71 @@ class TranslationPipelineTest {
 
         assertTrue(error is NoSubtitlesFoundException)
         assertEquals(120, (error as NoSubtitlesFoundException).sampledFrames)
+    }
+
+    @Test
+    fun `the line counter reaches the telemetry seam and the progress detail`() = runTest {
+        val pipeline = TranslationPipeline(
+            probe = object : MediaProbe {
+                override suspend fun probe(uri: String) = ProbeResult.Success(info)
+            },
+            detector = object : SubtitleDetector {
+                override suspend fun detect(
+                    info: VideoInfo,
+                    onProgress: (Float) -> Unit,
+                    preview: Boolean,
+                ) = SubtitleTimeline(
+                    tracks = listOf(SubtitleTrack(900, 4_500, listOf(CueBox(1_000, topBox)))),
+                    fallbackBand = fallbackBand,
+                )
+
+                override fun boxFinder() = TextBoxFinder { _, _, _ -> topBox }
+            },
+            ocr = object : SubtitleOcr {
+                override val supportedScripts = listOf(OcrScript.LATIN)
+                override suspend fun readCues(
+                    info: VideoInfo,
+                    timeline: SubtitleTimeline,
+                    boxFinder: TextBoxFinder,
+                    script: OcrScript,
+                    onProgress: (Float) -> Unit,
+                ) = OcrResult(
+                    cues = listOf(Cue(1_000, 2_000, "你好"), Cue(2_500, 3_500, "再见")),
+                    sampledFrames = 10,
+                    framesWithText = 9,
+                    script = OcrScript.LATIN,
+                )
+            },
+            renderer = RecordingRenderer(),
+            publisher = FakePublisher(),
+            workDirectory = { File(System.getProperty("java.io.tmpdir")) },
+        )
+        val provider = object : TranslationProvider {
+            override val id = "fake"
+            override val displayName = "Fake"
+            override suspend fun isAvailable() = true
+            override suspend fun prepare(targetLanguage: String, onProgress: (Float) -> Unit) = onProgress(1f)
+            override suspend fun translate(lines: List<String>, targetLanguage: String) =
+                lines.map { "vi:$it" }
+        }
+        val counted = mutableListOf<Pair<Int, Int>>()
+        val details = mutableListOf<String?>()
+
+        pipeline.process(
+            ProcessRequest(
+                info = info,
+                band = fallbackBand,
+                provider = provider,
+                maskStyle = MaskStyle.SOLID,
+                script = OcrScript.LATIN,
+                cueProgress = { read, total -> counted += read to total },
+            ),
+        ) { progress -> if (progress.stage == PipelineStage.TRANSLATING) details += progress.detail }
+
+        // Reading ends with "0 of 2": the total is only known once the OCR stage has read every sample.
+        assertEquals(0 to 2, counted.first())
+        assertEquals(2 to 2, counted.last())
+        assertTrue("counter went backwards: $counted", counted.zipWithNext().all { (a, b) -> a.first <= b.first })
+        assertEquals("2/2", details.last())
     }
 }

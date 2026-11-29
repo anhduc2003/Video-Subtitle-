@@ -1,6 +1,7 @@
 package dev.videosub.vi.pipeline
 
 import java.io.File
+import kotlin.math.roundToInt
 
 open class PipelineException(
     val stage: PipelineStage,
@@ -42,6 +43,14 @@ data class ProcessRequest(
     val maskStyle: MaskStyle,
     val targetLanguage: String = TARGET_LANGUAGE,
     val script: OcrScript = OcrScript.AUTO,
+    /**
+     * Lines read out of lines total, for the processing screen's counter: the UI hands its own
+     * telemetry in here. A run without it behaves exactly as before.
+     *
+     * The OCR stage can only know a total once it has read every sample, so the count starts as
+     * `0 / total` when reading ends and advances as the lines are translated.
+     */
+    val cueProgress: ((read: Int, total: Int) -> Unit)? = null,
 ) {
     companion object {
         const val TARGET_LANGUAGE: String = "vi"
@@ -89,7 +98,7 @@ class TranslationPipeline(
         info: VideoInfo,
         onProgress: (Float) -> Unit = {},
     ): SubtitleTimeline = try {
-        detector.detect(info, onProgress)
+        detector.detect(info, onProgress, preview = true)
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
         throw cancelled
     } catch (failure: Throwable) {
@@ -163,14 +172,14 @@ class TranslationPipeline(
             )
         }
 
-        val detected = detector.detect(info) { fraction ->
+        val detected = detector.detect(info, onProgress = { fraction ->
             onProgress(
                 StageProgress(
                     PipelineStage.ANALYZING,
                     StageWeight.overall(PipelineStage.ANALYZING, 0.6f + 0.4f * fraction.coerceIn(0f, 1f)),
                 ),
             )
-        }
+        })
         // The band the person adjusted is the fallback when detection finds nothing at a moment.
         val timeline = detected.copy(fallbackBand = detected.fallbackBand ?: fallbackBand)
         onProgress(StageProgress(PipelineStage.ANALYZING, StageWeight.overall(PipelineStage.ANALYZING, 1f)))
@@ -186,6 +195,8 @@ class TranslationPipeline(
             )
         }
         if (ocrResult.cues.isEmpty()) throw NoSubtitlesFoundException(ocrResult.sampledFrames)
+        val cueTotal = ocrResult.cues.size
+        request.cueProgress?.invoke(0, cueTotal)
 
         // Translating.
         enter(PipelineStage.TRANSLATING)
@@ -194,10 +205,15 @@ class TranslationPipeline(
             ocrResult.cues.map { it.sourceText },
             request.targetLanguage,
         ) { fraction ->
+            val read = (fraction.coerceIn(0f, 1f) * cueTotal).roundToInt().coerceIn(0, cueTotal)
+            request.cueProgress?.invoke(read, cueTotal)
             onProgress(
                 StageProgress(
                     PipelineStage.TRANSLATING,
                     StageWeight.overall(PipelineStage.TRANSLATING, fraction),
+                    // The processing screen shows "142/496" from this; the same numbers also go to
+                    // the telemetry seam above, for when the UI passes one in.
+                    detail = "$read/$cueTotal",
                 ),
             )
         }

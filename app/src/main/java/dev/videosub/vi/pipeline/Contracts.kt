@@ -26,7 +26,15 @@ interface MediaProbe {
  * implementing this interface and the finder; neither `ocr`, `render` nor `ui` changes.
  */
 interface SubtitleDetector {
-    suspend fun detect(info: VideoInfo, onProgress: (Float) -> Unit = {}): SubtitleTimeline
+    /**
+     * @param preview a sparse, fast pass for the review screen: the person is waiting to press Start,
+     *   so a rough band and a few tracks are worth more than a complete cue map.
+     */
+    suspend fun detect(
+        info: VideoInfo,
+        onProgress: (Float) -> Unit = {},
+        preview: Boolean = false,
+    ): SubtitleTimeline
 
     fun boxFinder(): TextBoxFinder
 }

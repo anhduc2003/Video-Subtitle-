@@ -54,6 +54,7 @@ class RegionScanSubtitleDetector(
     override suspend fun detect(
         info: VideoInfo,
         onProgress: (Float) -> Unit,
+        preview: Boolean,
     ): SubtitleTimeline = withContext(Dispatchers.IO) {
         if (info.durationMs <= 0L) return@withContext SubtitleTimeline()
         onNote("detect: opening retriever for ${info.width}x${info.height}, ${info.durationMs} ms")

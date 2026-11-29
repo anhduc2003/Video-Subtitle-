@@ -11,10 +11,13 @@ import dev.videosub.vi.data.JobJournal
 import dev.videosub.vi.data.MediaStorePublisher
 import dev.videosub.vi.data.SessionLog
 import dev.videosub.vi.data.SettingsRepository
+import dev.videosub.vi.detect.DetectLibrary
+import dev.videosub.vi.detect.FallbackSubtitleDetector
 import dev.videosub.vi.detect.RegionScanSubtitleDetector
 import dev.videosub.vi.ocr.MlKitSubtitleOcr
 import dev.videosub.vi.pipeline.OcrScript
 import dev.videosub.vi.pipeline.ProviderOption
+import dev.videosub.vi.pipeline.SubtitleDetector
 import dev.videosub.vi.pipeline.TranslationPipeline
 import dev.videosub.vi.pipeline.TranslationProvider
 import dev.videosub.vi.render.Media3VideoRenderer
@@ -71,11 +74,20 @@ class AppContainer(context: Context) {
     /** Scripts offered in the review screen: auto-guess plus every bundled recogniser. */
     val scripts: List<OcrScript> = listOf(OcrScript.AUTO) + ocr.supportedScripts
 
+    /**
+     * `libs/detect` when that branch is in the build, with the built-in row scan as the safety net
+     * for a library that throws or finds nothing; the row scan alone otherwise.
+     */
+    private val detector: SubtitleDetector = run {
+        val note: (String) -> Unit = { message -> sessionLog.note("detect", message) }
+        val fallback = RegionScanSubtitleDetector(appContext, note)
+        val library = DetectLibrary.detector(appContext, { lowRam }, note)
+        if (library == null) fallback else FallbackSubtitleDetector(library, fallback, note)
+    }
+
     val pipeline = TranslationPipeline(
         probe = ContentResolverVideoProbe(appContext),
-        detector = RegionScanSubtitleDetector(appContext) { message ->
-            sessionLog.note("detect", message)
-        },
+        detector = detector,
         ocr = ocr,
         renderer = Media3VideoRenderer(appContext) { message ->
             sessionLog.note("render", message)
