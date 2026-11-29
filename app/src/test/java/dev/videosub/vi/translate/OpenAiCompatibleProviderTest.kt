@@ -126,8 +126,11 @@ class OpenAiCompatibleProviderTest {
     }
 
     @Test
-    fun `without a key the provider reports unavailable instead of calling out`() = runTest {
-        assertFalse(provider(apiKey = "").isAvailable())
-        assertTrue(provider().isAvailable())
+    fun `a keyless local gateway is supported and simply sends no Authorization header`() = runTest {
+        assertTrue(provider(apiKey = "").isAvailable())
+        server.enqueue(chatResponse("""["Xin chào"]"""))
+        assertEquals(listOf("Xin chào"), provider(apiKey = "").translate(listOf("Hello"), "vi"))
+        val recorded = server.takeRequest()
+        assertEquals(null, recorded.getHeader("Authorization"))
     }
 }

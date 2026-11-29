@@ -77,7 +77,9 @@ class MlKitSubtitleOcr(private val context: Context) : SubtitleOcr {
                 if (frame != null) {
                     framesRead++
                     // The crop follows the caption on this very frame, not a band fixed per video.
-                    val box = captionBoxAt(frame, boxFinder) ?: timeline.boxAt(timeMs)
+                    val box = captionBoxAt(frame, boxFinder)
+                        ?: timeline.boxAt(timeMs)
+                        ?: timeline.fallbackBand?.let(SubtitleBox::fromBand)
                     val text = if (box != null) {
                         readBox(source, frame, box, recognizer, resolvedScript)
                     } else {
@@ -128,7 +130,9 @@ class MlKitSubtitleOcr(private val context: Context) : SubtitleOcr {
             var score = 0
             for (timeMs in probeTimes) {
                 val frame = source.frameAt(timeMs, targetWidth = DECODE_WIDTH) ?: continue
-                val box = captionBoxAt(frame, boxFinder) ?: timeline.boxAt(timeMs)
+                val box = captionBoxAt(frame, boxFinder)
+                    ?: timeline.boxAt(timeMs)
+                    ?: timeline.fallbackBand?.let(SubtitleBox::fromBand)
                 val text = if (box != null) readBox(source, frame, box, recognizer, candidate) else ""
                 frame.recycle()
                 score += scriptCharacterCount(candidate, text)

@@ -43,10 +43,7 @@ class OpenAiCompatibleProvider(
 
     override val displayName: String = "OpenAI-compatible"
 
-    override suspend fun isAvailable(): Boolean {
-        val settings = config()
-        return settings.apiKey.isNotBlank() && settings.baseUrl.isNotBlank()
-    }
+    override suspend fun isAvailable(): Boolean = config().baseUrl.isNotBlank()
 
     override suspend fun prepare(targetLanguage: String, onProgress: (Float) -> Unit) {
         onProgress(1f)
@@ -55,9 +52,6 @@ class OpenAiCompatibleProvider(
     override suspend fun translate(lines: List<String>, targetLanguage: String): List<String> {
         if (lines.isEmpty()) return emptyList()
         val settings = config()
-        if (settings.apiKey.isBlank()) {
-            throw TranslationRequestException("No API key configured for the cloud provider")
-        }
         return TranslationBatcher.batch(lines).flatMap { batch ->
             translateBatch(batch, settings, targetLanguage)
         }
@@ -70,13 +64,13 @@ class OpenAiCompatibleProvider(
     ): List<String> {
         val url = settings.baseUrl.trimEnd('/') + "/chat/completions"
         val payload = requestBody(batch, settings.model, targetLanguage)
-        val response = transport.post(
-            HttpRequest(
-                url = url,
-                headers = mapOf("Authorization" to "Bearer ${settings.apiKey}"),
-                body = payload,
-            ),
-        )
+        // A local gateway (Kiro via kRouter, for example) may accept no key at all.
+        val headers = if (settings.apiKey.isBlank()) {
+            emptyMap()
+        } else {
+            mapOf("Authorization" to "Bearer ${settings.apiKey}")
+        }
+        val response = transport.post(HttpRequest(url = url, headers = headers, body = payload))
         if (response.code !in 200..299) {
             throw TranslationRequestException("Translation endpoint returned HTTP ${response.code}")
         }
