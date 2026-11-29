@@ -117,7 +117,14 @@ for (frame in sampledFrames) {
 val merged = CueMerge.merge(rawCues)   // List<OcrCue>; 500 ms gap, 0.85 similarity
 ```
 
-Three things about that order, all of them deliberate:
+**The tolerance is not optional here.** `FrameGate` compares with one pixel of slack by default, and on
+this video's own captions that is the difference between working and not working: a one-pixel shift of the
+crop scores 0.28–0.34 with an exact comparison — above the 0.10 threshold, so every frame would be
+re-recognised — and 0.000–0.001 with one pixel of slack. A different caption still scores 1.0. CapCap does
+not need the slack because it crops a fixed band; our pipeline crops a box that is re-measured every frame.
+`TextFingerprint.distance(a, b)` stays exact by default and takes `tolerance = 1` explicitly.
+
+Three things about the order above, all of them deliberate:
 
 - **Fingerprint and blank test on the raw crop**, dimming only on the way into the recogniser. Dimming
   first would change the mask and make the comparison answer a different question than the one it was

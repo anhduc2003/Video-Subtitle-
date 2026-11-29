@@ -50,12 +50,13 @@ fun main(args: Array<String>) {
         System.err.println("no frames in $framesDir")
         return
     }
+    val tolerance = opts["tolerance"]?.toIntOrNull() ?: FrameGate.DEFAULT_TOLERANCE
     val rect = opts["rect"]?.let(::parseRect)
     val cues: List<CueRow> = opts["cues"]?.let { readCues(File(it)) } ?: emptyList()
     val report = StringBuilder()
 
     if (rect != null) {
-        report.append(scan(frames, fps, rect))
+        report.append(scan(frames, fps, rect, tolerance))
     } else {
         report.append("scan skipped: pass --rect x,y,w,h (normalised) to measure the frame-driven path\n")
     }
@@ -128,8 +129,8 @@ private fun cropNormalised(source: RgbImage, rect: Rect): RgbImage {
     return crop(source, l, t, r, b)
 }
 
-private fun scan(frames: List<File>, fps: Double, rect: Rect): String {
-    val gate = FrameGate()
+private fun scan(frames: List<File>, fps: Double, rect: Rect, tolerance: Int): String {
+    val gate = FrameGate(tolerance = tolerance)
     var sampled = 0
     var changed = 0
     var same = 0
@@ -163,6 +164,7 @@ private fun scan(frames: List<File>, fps: Double, rect: Rect): String {
     val ocrCalls = changed - changedAndBlank
     val sb = StringBuilder()
     sb.append("== frame-driven path (CapCap's policy) ==\n")
+    sb.append("gate tolerance            : $tolerance px\n")
     sb.append("frames sampled            : $sampled (${"%.2f".format(fps)} fps)\n")
     sb.append("mask unchanged, no OCR    : $same\n")
     sb.append("blank, no OCR             : $blank\n")
@@ -183,6 +185,7 @@ private fun scan(frames: List<File>, fps: Double, rect: Rect): String {
 private fun perCue(frames: List<File>, fps: Double, cues: List<CueRow>, rect: Rect?): String {
     var previous: TextMask? = null
     var identicalToPrevious = 0
+    var identicalWithSlack = 0
     var blankMidpoint = 0
     var measured = 0
     var missing = 0
@@ -216,6 +219,9 @@ private fun perCue(frames: List<File>, fps: Double, cues: List<CueRow>, rect: Re
             distanceSum += distance
             distanceCount++
             if (distance < TextFingerprint.DEFAULT_THRESHOLD) identicalToPrevious++
+            if (TextFingerprint.distance(mask, last, tolerance = 1) < TextFingerprint.DEFAULT_THRESHOLD) {
+                identicalWithSlack++
+            }
         }
         previous = mask
     }
@@ -227,10 +233,11 @@ private fun perCue(frames: List<File>, fps: Double, cues: List<CueRow>, rect: Re
     if (missing > 0) sb.append(" ($missing skipped, no frame)")
     sb.append('\n')
     sb.append("midpoint crop blank       : $blankMidpoint (no recognition needed)\n")
-    sb.append("fingerprint-identical to previous cue: $identicalToPrevious\n")
-    sb.append("OCR calls removed         : ${blankMidpoint + identicalToPrevious}")
+    sb.append("identical to previous cue, exact   : $identicalToPrevious\n")
+    sb.append("identical to previous cue, 1 px slack: $identicalWithSlack\n")
+    sb.append("OCR calls removed         : ${blankMidpoint + identicalWithSlack}")
     if (measured > 0) {
-        sb.append(" (${"%.1f".format(100.0 * (blankMidpoint + identicalToPrevious) / measured)} %)\n")
+        sb.append(" (${"%.1f".format(100.0 * (blankMidpoint + identicalWithSlack) / measured)} %)\n")
         sb.append("mask cost                 : ${"%.3f".format(maskNanos / 1e6 / measured)} ms/cue\n")
     }
     if (distanceCount > 0) {
@@ -274,6 +281,7 @@ frameGate — what the text-mask gate saves on a video
   --fps N               sampling rate the frames were extracted at, default 4
   --rect x,y,w,h        normalised crop, e.g. 0,0.68,1,0.17
   --cues FILE           cue CSV from libs/detect's CLI (idx,startMs,endMs,left,top,right,bottom)
+  --tolerance N         pixels of slack before a glyph edge counts as moved, default 1
   --report FILE         write the report as well as printing it
 
 The cue CSV's box is used per cue when --rect is absent; with both, the fixed rect wins so the

@@ -83,6 +83,20 @@ object TestFrames {
         return RgbImage(base.width, base.height, pixels)
     }
 
+    /** [source] moved by ([dx], [dy]), what happens when a caption box is re-measured on the next frame. */
+    fun shift(source: RgbImage, dx: Int, dy: Int): RgbImage {
+        val pixels = IntArray(source.pixels.size) { index ->
+            val x = index % source.width + dx
+            val y = index / source.width + dy
+            if (x in 0 until source.width && y in 0 until source.height) {
+                source.pixels[y * source.width + x]
+            } else {
+                0xFF000000.toInt()
+            }
+        }
+        return RgbImage(source.width, source.height, pixels)
+    }
+
     /** One white glyph, the smallest caption that must survive the blank test. */
     fun singleGlyph(width: Int, height: Int, glyphPixels: Int): RgbImage {
         val img = image(width, height, 0xFF050505.toInt())

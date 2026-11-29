@@ -81,24 +81,68 @@ object TextFingerprint {
     /**
      * Normalised difference between two masks: differing active pixels over the union of active
      * pixels, in `[0, 1]`.
+     *
+     * [tolerance] is how many pixels of slack a glyph edge gets before it counts as a change. Leave it at
+     * 0 for a crop that is always cut at the same coordinates, which is how the source project uses it: a
+     * fixed bottom band. Raise it to 1 for a crop cut from a *moving* box, because a caption box that
+     * jitters by one pixel moves every glyph outline by one pixel with it, and on real captions that
+     * scores 0.28-0.34 — a gate at 0.10 would then recognise every single frame and save nothing. With
+     * one pixel of slack the same shift scores near zero while a genuinely different line still lands far
+     * above the threshold.
      */
-    fun distance(a: TextMask, b: TextMask): Float {
+    fun distance(a: TextMask, b: TextMask, tolerance: Int = 0): Float {
         if (!a.sameShapeAs(b)) return 1f
+        if (tolerance <= 0) {
+            var union = 0
+            var differ = 0
+            for (i in a.bits.indices) {
+                val left = a.bits[i]
+                val right = b.bits[i]
+                if (left || right) union++
+                if (left != right) differ++
+            }
+            if (union == 0) return 0f
+            return differ.toFloat() / union
+        }
         var union = 0
-        var differ = 0
-        for (i in a.bits.indices) {
-            val left = a.bits[i]
-            val right = b.bits[i]
-            if (left || right) union++
-            if (left != right) differ++
+        var unexplained = 0
+        for (y in 0 until a.height) {
+            for (x in 0 until a.width) {
+                val i = y * a.width + x
+                val left = a.bits[i]
+                val right = b.bits[i]
+                if (!left && !right) continue
+                union++
+                if (left && !near(b, x, y, tolerance)) unexplained++
+                if (right && !near(a, x, y, tolerance)) unexplained++
+            }
         }
         if (union == 0) return 0f
-        return differ.toFloat() / union
+        return (unexplained.toFloat() / union).coerceAtMost(1f)
+    }
+
+    /** True when [mask] has an active pixel inside the `(2t+1)`-square window around `(x, y)`. */
+    private fun near(mask: TextMask, x: Int, y: Int, tolerance: Int): Boolean {
+        val top = (y - tolerance).coerceAtLeast(0)
+        val bottom = (y + tolerance).coerceAtMost(mask.height - 1)
+        val left = (x - tolerance).coerceAtLeast(0)
+        val right = (x + tolerance).coerceAtMost(mask.width - 1)
+        for (ny in top..bottom) {
+            val row = ny * mask.width
+            for (nx in left..right) {
+                if (mask.bits[row + nx]) return true
+            }
+        }
+        return false
     }
 
     /** True when [current] carries the same caption as [previous] and does not need recognition. */
-    fun unchanged(current: TextMask, previous: TextMask, threshold: Float = DEFAULT_THRESHOLD): Boolean =
-        distance(current, previous) < threshold
+    fun unchanged(
+        current: TextMask,
+        previous: TextMask,
+        threshold: Float = DEFAULT_THRESHOLD,
+        tolerance: Int = 0,
+    ): Boolean = distance(current, previous, tolerance) < threshold
 
     private fun isCaptionPixel(argb: Int): Boolean {
         val r = (argb shr 16) and 0xFF
@@ -153,7 +197,10 @@ object TextFingerprint {
  * [Decision.Blank] again, while a blank crop that follows text is [Decision.ChangedWithNoText],
  * because the caption left the screen and a cue has to close.
  */
-class FrameGate(private val threshold: Float = TextFingerprint.DEFAULT_THRESHOLD) {
+class FrameGate(
+    private val threshold: Float = TextFingerprint.DEFAULT_THRESHOLD,
+    private val tolerance: Int = DEFAULT_TOLERANCE,
+) {
 
     enum class Decision {
         /** Same caption as the last recognised frame: reuse that text, spend no recognition. */
@@ -182,7 +229,7 @@ class FrameGate(private val threshold: Float = TextFingerprint.DEFAULT_THRESHOLD
         val last = previous
         previous = mask
         if (mask.activePixels == 0) return if (last == null || last.activePixels == 0) Decision.Blank else Decision.ChangedWithNoText
-        if (last != null && last.activePixels > 0 && TextFingerprint.unchanged(mask, last, threshold)) {
+        if (last != null && last.activePixels > 0 && TextFingerprint.unchanged(mask, last, threshold, tolerance)) {
             return Decision.SameAsPrevious
         }
         return Decision.Changed
@@ -190,5 +237,14 @@ class FrameGate(private val threshold: Float = TextFingerprint.DEFAULT_THRESHOLD
 
     fun reset() {
         previous = null
+    }
+
+    companion object {
+        /**
+         * One pixel of slack by default. A subtitle box that follows a moving caption is never cut at
+         * exactly the same coordinates twice, and without the slack a one-pixel shift alone scores above
+         * the threshold on real captions — the gate would run every frame.
+         */
+        const val DEFAULT_TOLERANCE = 1
     }
 }

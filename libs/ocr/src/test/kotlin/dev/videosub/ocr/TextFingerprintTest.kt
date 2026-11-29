@@ -92,6 +92,41 @@ class TextFingerprintTest {
     }
 
     @Test
+    fun `a one-pixel shift is a change without slack and no change with it`() {
+        // This is why the gate carries a tolerance: a box measured per frame never lands on the same
+        // coordinates twice, and at zero slack the whole outline moves.
+        val original = TextFingerprint.maskOf(frame(1, line))
+        val shifted = TextFingerprint.maskOf(TestFrames.shift(frame(1, line), 1, 1))
+        val exact = TextFingerprint.distance(original, shifted)
+        val slacked = TextFingerprint.distance(original, shifted, tolerance = 1)
+        assertTrue(exact > TextFingerprint.DEFAULT_THRESHOLD, "exact distance was $exact")
+        assertTrue(slacked < TextFingerprint.DEFAULT_THRESHOLD, "tolerant distance was $slacked")
+    }
+
+    @Test
+    fun `slack does not hide a different caption`() {
+        val first = TextFingerprint.maskOf(frame(1, line))
+        val second = TextFingerprint.maskOf(TestFrames.shift(frame(1, listOf(110, 122, 134)), 1, 1))
+        assertTrue(TextFingerprint.distance(first, second, tolerance = 1) >= 0.5f)
+    }
+
+    @Test
+    fun `slack keeps the blank edge cases`() {
+        val blank = TextFingerprint.maskOf(TestFrames.image(width, height, 0xFF101010.toInt()))
+        val text = TextFingerprint.maskOf(frame(1, line))
+        assertEquals(0f, TextFingerprint.distance(blank, blank, tolerance = 1))
+        assertEquals(1f, TextFingerprint.distance(blank, text, tolerance = 1))
+    }
+
+    @Test
+    fun `the gate tolerates a re-measured box`() {
+        val gate = FrameGate()
+        assertEquals(FrameGate.Decision.Changed, gate.classify(frame(1, line)))
+        assertEquals(FrameGate.Decision.SameAsPrevious, gate.classify(TestFrames.shift(frame(1, line), 1, 0)))
+        assertEquals(FrameGate.Decision.Changed, gate.classify(frame(2, listOf(110, 122, 134))))
+    }
+
+    @Test
     fun `gate skips the same caption and asks for recognition on a new one`() {
         val gate = FrameGate()
         assertEquals(FrameGate.Decision.Changed, gate.classify(frame(1, line)))
