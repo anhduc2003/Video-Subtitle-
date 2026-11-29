@@ -19,17 +19,16 @@ import kotlinx.coroutines.withContext
  * reports where text was at each sample. Observations that overlap vertically become one track, so a
  * caption that stays put for a while is one track and a caption that jumps starts another.
  *
- * Deliberately simple. It exists to give the review screen something to show and the OCR stage a
- * per-frame crop primitive; a richer detector replaces it by implementing [SubtitleDetector] and
- * nothing else changes.
+ * Memory is the constraint that matters here: frames are decoded one at a time at 360 px wide, the
+ * pixels are dropped as soon as their rows are scored, and only a per-channel histogram survives.
+ * Holding 40 full frame buffers would be ~37 MB on a 576×1024 video and far more on a 4K one, which
+ * is enough to be killed during analysis on a mid-range phone.
  */
-class RegionScanSubtitleDetector(private val context: Context) : SubtitleDetector {
+class RegionScanSubtitleDetector(
+    private val context: Context,
+    private val onNote: (String) -> Unit = {},
+) : SubtitleDetector {
 
-    /**
-     * The band the sparse pass settled on. The per-frame finder prefers boxes near it: a frame whose
-     * only text-like region is scene content (a name tag, a phone screen) is rejected unless the
-     * signal is strong, which is what keeps a caption that jumps to the top from being ignored.
-     */
     @Volatile
     private var priorBand: SubtitleBox? = null
 
@@ -57,60 +56,68 @@ class RegionScanSubtitleDetector(private val context: Context) : SubtitleDetecto
         onProgress: (Float) -> Unit,
     ): SubtitleTimeline = withContext(Dispatchers.IO) {
         if (info.durationMs <= 0L) return@withContext SubtitleTimeline()
+        onNote("detect: opening retriever for ${info.width}x${info.height}, ${info.durationMs} ms")
+
         val sampleCount = SAMPLE_FRAMES.coerceAtMost((info.durationMs / 2000L).toInt().coerceAtLeast(6))
         val observations = mutableListOf<CueBox>()
         val confidences = mutableListOf<Float>()
-        val frames = mutableListOf<FrameSample>()
+        val histogram = IntArray(HISTOGRAM_SIZE)
+        var histogramTotal = 0
         var frameHeight = 0
 
         VideoFrameSource(context, info).use { source ->
             val times = source.sampleTimes(sampleCount)
             times.forEachIndexed { index, timeMs ->
                 ensureActive()
+                if (index == 0) onNote("detect: decoding first frame at ${timeMs} ms")
                 val frame = source.frameAt(timeMs, targetWidth = ANALYSIS_WIDTH)
                 if (frame != null) {
-                    val pixels = IntArray(frame.width * frame.height)
-                    frame.getPixels(pixels, 0, frame.width, 0, 0, frame.width, frame.height)
-                    if (frameHeight == 0) frameHeight = frame.height
-                    if (frame.height == frameHeight) {
-                        val searchTop = (frameHeight * BandScorer.SEARCH_TOP_FRACTION).toInt()
-                        val scores = BandScorer.rowScores(
-                            pixels = pixels,
-                            width = frame.width,
-                            height = frameHeight,
-                            startRow = searchTop,
-                            endRow = frameHeight,
-                        )
-                        val search = BandScorer.search(scores, frameHeight)
-                        search.range?.let { rows ->
-                            observations += CueBox(
-                                timeMs = timeMs,
-                                box = SubtitleBox(
-                                    left = HORIZONTAL_MARGIN,
-                                    right = 1f - HORIZONTAL_MARGIN,
-                                    top = rows.first.toFloat() / frameHeight,
-                                    bottom = (rows.last + 1).toFloat() / frameHeight,
-                                ),
-                            )
-                            confidences += BandScorer.bandConfidence(scores, rows)
-                            frames += FrameSample(pixels, frame.width, rows)
+                    try {
+                        if (frameHeight == 0) frameHeight = frame.height
+                        if (frame.height == frameHeight) {
+                            val width = frame.width
+                            val height = frame.height
+                            val pixels = IntArray(width * height)
+                            frame.getPixels(pixels, 0, width, 0, 0, width, height)
+                            val searchTop = (height * BandScorer.SEARCH_TOP_FRACTION).toInt()
+                            val scores = BandScorer.rowScores(pixels, width, height, searchTop, height)
+                            val search = BandScorer.search(scores, height)
+                            search.range?.let { rows ->
+                                observations += CueBox(
+                                    timeMs = timeMs,
+                                    box = SubtitleBox(
+                                        left = HORIZONTAL_MARGIN,
+                                        right = 1f - HORIZONTAL_MARGIN,
+                                        top = rows.first.toFloat() / height,
+                                        bottom = (rows.last + 1).toFloat() / height,
+                                    ),
+                                )
+                                confidences += BandScorer.bandConfidence(scores, rows)
+                                histogramTotal += accumulateHistogram(histogram, pixels, width, rows.first, rows.last)
+                            }
                         }
+                    } finally {
+                        frame.recycle()
                     }
-                    frame.recycle()
                 }
                 onProgress((index + 1).toFloat() / times.size.coerceAtLeast(1))
             }
         }
+        onNote("detect: ${observations.size}/$sampleCount frames had a caption band")
 
         if (observations.isEmpty() || frameHeight == 0) return@withContext SubtitleTimeline()
 
         val confidence = confidences.average().toFloat()
-        val band = medianBand(observations, frames, frameHeight, confidence)
+        val band = medianBand(observations, histogram, histogramTotal, frameHeight, confidence)
         priorBand = SubtitleBox.fromBand(band)
+        onNote(
+            "detect: band ${"%.3f".format(band.top)}..${"%.3f".format(band.bottom)} " +
+                "confidence ${"%.3f".format(confidence)}",
+        )
         SubtitleTimeline(
             tracks = buildTracks(observations, info.durationMs),
             fallbackBand = band,
-            confidence = confidences.average().toFloat(),
+            confidence = confidence,
         )
     }
 
@@ -135,9 +142,33 @@ class RegionScanSubtitleDetector(private val context: Context) : SubtitleDetecto
         }
     }
 
+    /** Adds the caption rows of one frame to the shared histogram; returns the pixels added. */
+    private fun accumulateHistogram(
+        histogram: IntArray,
+        pixels: IntArray,
+        width: Int,
+        rowStart: Int,
+        rowEnd: Int,
+    ): Int {
+        var added = 0
+        for (y in rowStart..rowEnd) {
+            val offset = y * width
+            for (x in 0 until width) {
+                val pixel = pixels[offset + x]
+                if ((pixel ushr 24) < 16) continue
+                histogram[(pixel shr 16) and 0xFF]++
+                histogram[256 + ((pixel shr 8) and 0xFF)]++
+                histogram[512 + (pixel and 0xFF)]++
+                added++
+            }
+        }
+        return added
+    }
+
     private fun medianBand(
         observations: List<CueBox>,
-        frames: List<FrameSample>,
+        histogram: IntArray,
+        histogramTotal: Int,
         frameHeight: Int,
         confidence: Float,
     ): SubtitleBand {
@@ -145,34 +176,29 @@ class RegionScanSubtitleDetector(private val context: Context) : SubtitleDetecto
         val bottoms = observations.map { it.box.bottom }.sorted()
         val top = tops[tops.size / 2]
         val bottom = bottoms[bottoms.size / 2]
-        val rows = (top * frameHeight).toInt()..((bottom * frameHeight).toInt() - 1)
-        val maskColor = dominantColor(frames, rows, frameHeight)
         return SubtitleBand(
             left = HORIZONTAL_MARGIN,
             right = 1f - HORIZONTAL_MARGIN,
             top = top,
             bottom = bottom.coerceAtLeast(top + 0.03f),
-            maskColor = maskColor,
+            maskColor = medianColor(histogram, histogramTotal),
             confidence = confidence,
         ).clampToFrame()
     }
 
-    private fun dominantColor(frames: List<FrameSample>, rows: IntRange, frameHeight: Int): Int {
-        if (frames.isEmpty()) return SubtitleBand.DEFAULT_MASK_COLOR
-        val width = frames.first().width
-        val start = rows.first.coerceIn(0, frameHeight - 1) * width
-        val end = (rows.last + 1).coerceIn(1, frameHeight) * width
-        val combined = IntArray(width * (end - start).coerceAtLeast(1) * frames.size)
-        var offset = 0
-        for (frame in frames) {
-            for (index in start until minOf(end, frame.pixels.size)) {
-                if (offset < combined.size) combined[offset++] = frame.pixels[index]
+    private fun medianColor(histogram: IntArray, total: Int): Int {
+        if (total <= 0) return SubtitleBand.DEFAULT_MASK_COLOR
+        fun median(offset: Int): Int {
+            val target = total / 2
+            var running = 0
+            for (value in 0..255) {
+                running += histogram[offset + value]
+                if (running > target) return value
             }
+            return 0
         }
-        return BandScorer.dominantColor(combined, 0, offset)
+        return (0xFF shl 24) or (median(0) shl 16) or (median(256) shl 8) or median(512)
     }
-
-    private class FrameSample(val pixels: IntArray, val width: Int, val rows: IntRange)
 
     private companion object {
         const val SAMPLE_FRAMES = 40
@@ -181,5 +207,6 @@ class RegionScanSubtitleDetector(private val context: Context) : SubtitleDetecto
         const val TRACK_OVERLAP = 0.6f
         const val PRIOR_OVERLAP = 0.2f
         const val OFF_BAND_PEAK = 0.45f
+        const val HISTOGRAM_SIZE = 3 * 256
     }
 }

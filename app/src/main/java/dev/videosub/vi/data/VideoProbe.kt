@@ -24,6 +24,15 @@ class ContentResolverVideoProbe(private val context: Context) : MediaProbe {
         val parsed = runCatching { Uri.parse(uri) }
             .getOrElse { return@withContext ProbeResult.Failure(ProbeFailure.UNREADABLE) }
 
+        // A picker grant that died with a previous process, or a file that was moved, fails here
+        // with a readable message instead of deep inside a decoder.
+        val readable = runCatching {
+            context.contentResolver.openAssetFileDescriptor(parsed, "r")?.use { descriptor ->
+                descriptor.length != 0L || true
+            } ?: false
+        }.getOrDefault(false)
+        if (!readable) return@withContext ProbeResult.Failure(ProbeFailure.UNREADABLE)
+
         val (displayName, sizeBytes) = queryOpenableColumns(parsed)
 
         val retriever = MediaMetadataRetriever()

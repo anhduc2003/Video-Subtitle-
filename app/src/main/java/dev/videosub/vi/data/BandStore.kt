@@ -16,17 +16,20 @@ private val Context.bandDataStore by preferencesDataStore(name = "videosub_bands
  */
 class BandStore(private val context: Context) {
 
-    suspend fun load(uri: String): SubtitleBand? {
-        val stored = context.bandDataStore.data.first()[keyFor(uri)] ?: return null
-        return decode(stored)
-    }
+    // DataStore can throw on a corrupt or unwritable file. These run inside coroutines that have no
+    // exception handler, where a throw is a process crash, so every operation is contained here.
+
+    suspend fun load(uri: String): SubtitleBand? = runCatching {
+        val stored = context.bandDataStore.data.first()[keyFor(uri)] ?: return@runCatching null
+        decode(stored)
+    }.getOrNull()
 
     suspend fun save(uri: String, band: SubtitleBand) {
-        context.bandDataStore.edit { it[keyFor(uri)] = encode(band) }
+        runCatching { context.bandDataStore.edit { it[keyFor(uri)] = encode(band) } }
     }
 
     suspend fun clear(uri: String) {
-        context.bandDataStore.edit { it.remove(keyFor(uri)) }
+        runCatching { context.bandDataStore.edit { it.remove(keyFor(uri)) } }
     }
 
     private fun keyFor(uri: String): androidx.datastore.preferences.core.Preferences.Key<String> {

@@ -30,6 +30,12 @@ class VideoFrameSource(
         return created
     }
 
+    /** Closes and forgets the retriever so the next call rebuilds it, e.g. after a decoder died. */
+    private fun reset() {
+        runCatching { retriever?.release() }
+        retriever = null
+    }
+
     fun sampleTimes(count: Int, fromFraction: Float = 0.02f, toFraction: Float = 0.98f): List<Long> {
         if (count <= 0 || info.durationMs <= 0L) return emptyList()
         if (count == 1) return listOf((info.durationMs * ((fromFraction + toFraction) / 2f)).toLong())
@@ -42,7 +48,20 @@ class VideoFrameSource(
     }
 
     /** Returns the frame at [timeMs], scaled to at most [targetWidth] px wide before rotation. */
-    fun frameAt(timeMs: Long, targetWidth: Int? = null): Bitmap? {
+    fun frameAt(timeMs: Long, targetWidth: Int? = null): Bitmap? = try {
+        frameAtOrThrow(timeMs, targetWidth)?.takeIf { it.width > 0 && it.height > 0 }
+    } catch (e: Exception) {
+        // A damaged file, an unsupported codec or a decoder that died: report "no frame" and let the
+        // caller skip this sample rather than taking the whole run down.
+        reset()
+        null
+    } catch (e: OutOfMemoryError) {
+        // Decoding at a smaller width is the caller's next attempt; here, free what we can.
+        reset()
+        null
+    }
+
+    private fun frameAtOrThrow(timeMs: Long, targetWidth: Int?): Bitmap? {
         val source = retriever()
         val raw = try {
             if (targetWidth != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -68,6 +87,15 @@ class VideoFrameSource(
     }
 
     private fun upright(bitmap: Bitmap): Bitmap {
+        // Some devices hand back HARDWARE bitmaps, where getPixels() throws. Copy once to a readable
+        // config so every caller can inspect pixels safely.
+        if (bitmap.config == Bitmap.Config.HARDWARE) {
+            val copy = bitmap.copy(Bitmap.Config.ARGB_8888, false)
+            if (copy != null) {
+                bitmap.recycle()
+                return upright(copy)
+            }
+        }
         val rotation = info.rotationDegrees % 360
         if (rotation == 0) return bitmap
         // Some devices already hand back display-oriented frames; rotating those again would be wrong.
@@ -76,17 +104,27 @@ class VideoFrameSource(
         ) {
             return bitmap
         }
-        val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
-        val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
-        if (rotated !== bitmap) bitmap.recycle()
-        return rotated
+        return try {
+            val matrix = Matrix().apply { postRotate(rotation.toFloat()) }
+            val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+            if (rotated !== bitmap) bitmap.recycle()
+            rotated
+        } catch (e: OutOfMemoryError) {
+            bitmap.recycle()
+            throw IllegalStateException("Out of memory rotating a ${bitmap.width} x ${bitmap.height} frame", e)
+        }
     }
 
     /** Crops [band] (fractions of the upright frame) out of [frame]. */
     fun crop(frame: Bitmap, band: SubtitleBand): Bitmap =
         crop(frame, SubtitleBox(band.left, band.top, band.right, band.bottom))
 
-    /** Crops [box] (fractions of the upright frame) out of [frame]. */
+    /**
+     * Crops [box] (fractions of the upright frame) out of [frame].
+     *
+     * The result is always an independent bitmap — when the box covers the whole frame Android would
+     * otherwise hand back the input itself, and recycling the crop would recycle the source frame.
+     */
     fun crop(frame: Bitmap, box: SubtitleBox): Bitmap {
         val w = frame.width
         val h = frame.height
@@ -94,11 +132,13 @@ class VideoFrameSource(
         val right = (box.right * w).toInt().coerceIn(left + 1, w)
         val top = (box.top * h).toInt().coerceIn(0, h - 1)
         val bottom = (box.bottom * h).toInt().coerceIn(top + 1, h)
+        if (left == 0 && top == 0 && right == w && bottom == h) {
+            return frame.copy(Bitmap.Config.ARGB_8888, false)
+        }
         return Bitmap.createBitmap(frame, left, top, right - left, bottom - top)
     }
 
     override fun close() {
-        runCatching { retriever?.release() }
-        retriever = null
+        reset()
     }
 }

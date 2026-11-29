@@ -1,0 +1,47 @@
+package dev.videosub.vi.pipeline
+
+/**
+ * What this app is willing to attempt on a phone.
+ *
+ * An 11-minute 576×1024 file is already 205 MB; a 4K two-hour film is beyond what a mid-range device
+ * can decode, OCR and re-encode without being killed. Refusing politely, before any work starts, is
+ * better than letting the system kill the app mid-export.
+ */
+object InputLimits {
+
+    const val MAX_DURATION_MS: Long = 3L * 60 * 60 * 1000
+    const val MAX_PIXELS: Int = 3840 * 2160
+    const val LOW_RAM_MAX_PIXELS: Int = 2560 * 1440
+
+    enum class Problem { TOO_LONG, TOO_LARGE }
+
+    data class SamplePlan(
+        val fps: Double,
+        val maxSamples: Int,
+        val decodeWidth: Int,
+    )
+
+    fun problem(info: VideoInfo, lowRamDevice: Boolean): Problem? = when {
+        info.durationMs <= 0L -> Problem.TOO_LONG
+        info.durationMs > MAX_DURATION_MS -> Problem.TOO_LONG
+        info.width.toLong() * info.height > MAX_PIXELS -> Problem.TOO_LARGE
+        lowRamDevice && info.width.toLong() * info.height > LOW_RAM_MAX_PIXELS -> Problem.TOO_LARGE
+        else -> null
+    }
+
+    /**
+     * Frame budget for OCR. Low-RAM devices sample less often and decode smaller frames, which keeps
+     * peak memory to a few bitmaps rather than dozens.
+     */
+    fun samplePlan(durationMs: Long, lowRamDevice: Boolean): SamplePlan {
+        val maxSamples = if (lowRamDevice) 2400 else 6000
+        val targetFps = if (lowRamDevice) 3.0 else 4.0
+        val durationSeconds = (durationMs / 1000.0).coerceAtLeast(1.0)
+        val fps = minOf(targetFps, maxSamples / durationSeconds).coerceAtLeast(0.5)
+        return SamplePlan(
+            fps = fps,
+            maxSamples = maxSamples,
+            decodeWidth = if (lowRamDevice) 720 else 960,
+        )
+    }
+}

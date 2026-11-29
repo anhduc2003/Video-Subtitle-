@@ -117,6 +117,52 @@ class TranslationPipelineTest {
     }
 
     @Test
+    fun `an Error from a stage becomes a reported failure instead of killing the caller`() = runTest {
+        val pipeline = TranslationPipeline(
+            probe = object : MediaProbe {
+                override suspend fun probe(uri: String) = ProbeResult.Success(info)
+            },
+            detector = object : SubtitleDetector {
+                override suspend fun detect(info: VideoInfo, onProgress: (Float) -> Unit) =
+                    SubtitleTimeline(fallbackBand = fallbackBand)
+
+                override fun boxFinder() = TextBoxFinder { _, _, _ -> topBox }
+            },
+            ocr = object : SubtitleOcr {
+                override val supportedScripts = listOf(OcrScript.LATIN)
+                override suspend fun readCues(
+                    info: VideoInfo,
+                    timeline: SubtitleTimeline,
+                    boxFinder: TextBoxFinder,
+                    script: OcrScript,
+                    onProgress: (Float) -> Unit,
+                ) = OcrResult(listOf(Cue(1_000, 2_000, "hello")), 10, 8)
+            },
+            renderer = object : VideoRenderer {
+                override suspend fun render(request: RenderRequest, onProgress: (Float) -> Unit): RenderedVideo =
+                    throw OutOfMemoryError("bitmap too large")
+            },
+            publisher = FakePublisher(),
+            workDirectory = { File(System.getProperty("java.io.tmpdir")) },
+        )
+        val provider = object : TranslationProvider {
+            override val id = "fake"
+            override val displayName = "Fake"
+            override suspend fun isAvailable() = true
+            override suspend fun prepare(targetLanguage: String, onProgress: (Float) -> Unit) = Unit
+            override suspend fun translate(lines: List<String>, targetLanguage: String) = lines
+        }
+
+        val error = runCatching {
+            pipeline.process(ProcessRequest(info, fallbackBand, provider, MaskStyle.SOLID)) {}
+        }.exceptionOrNull()
+
+        // The caller catches Exception, so an Error must arrive as one.
+        assertTrue("got ${error?.javaClass?.name}: ${error?.message}", error is PipelineException)
+        assertEquals(PipelineStage.RENDERING, (error as PipelineException).stage)
+    }
+
+    @Test
     fun `a read with no text is a failure, not an empty export`() = runTest {
         val pipeline = TranslationPipeline(
             probe = object : MediaProbe {

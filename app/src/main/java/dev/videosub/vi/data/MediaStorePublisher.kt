@@ -23,6 +23,19 @@ class MediaStorePublisher(private val context: Context) : MediaPublisher {
 
     override suspend fun publish(videoFile: String, displayName: String): PublishedVideo =
         withContext(Dispatchers.IO) {
+            @Suppress("TooGenericExceptionCaught")
+            try {
+                publishOrThrow(videoFile, displayName)
+            } catch (failure: Exception) {
+                throw IllegalStateException(
+                    "Saving the export failed: ${failure.javaClass.simpleName}: ${failure.message}",
+                    failure,
+                )
+            }
+        }
+
+    private suspend fun publishOrThrow(videoFile: String, displayName: String): PublishedVideo =
+        withContext(Dispatchers.IO) {
             val source = File(videoFile)
             if (!source.exists()) throw IllegalStateException("Exported file is missing")
             val target = uniqueName(displayName, ".mp4")

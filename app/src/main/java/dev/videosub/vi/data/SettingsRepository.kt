@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.videosub.vi.pipeline.MaskStyle
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 private val Context.settingsDataStore by preferencesDataStore(name = "videosub_settings")
@@ -43,7 +44,9 @@ class SettingsRepository(
         hasApiKey = secrets.hasApiKey(),
     )
 
-    val settings: Flow<AppSettings> = context.settingsDataStore.data.map { preferences ->
+    val settings: Flow<AppSettings> = context.settingsDataStore.data
+        .catch { emit(androidx.datastore.preferences.core.emptyPreferences()) }
+        .map { preferences ->
         val providerId = preferences[KEY_PROVIDER] ?: defaultProviderId
         val defaults = providerDefaults[providerId] ?: CloudEndpoint("", "")
         AppSettings(
@@ -58,36 +61,40 @@ class SettingsRepository(
     }
 
     suspend fun setProvider(providerId: String) {
-        context.settingsDataStore.edit { it[KEY_PROVIDER] = providerId }
+        runCatching { context.settingsDataStore.edit { it[KEY_PROVIDER] = providerId } }
     }
 
     suspend fun setEndpoint(providerId: String, baseUrl: String, model: String) {
-        context.settingsDataStore.edit { preferences ->
-            preferences[baseUrlKey(providerId)] = baseUrl.trim()
-            preferences[modelKey(providerId)] = model.trim()
+        runCatching {
+            context.settingsDataStore.edit { preferences ->
+                preferences[baseUrlKey(providerId)] = baseUrl.trim()
+                preferences[modelKey(providerId)] = model.trim()
+            }
         }
     }
 
     suspend fun setMaskStyle(style: MaskStyle) {
-        context.settingsDataStore.edit { it[KEY_MASK_STYLE] = style.name }
+        runCatching { context.settingsDataStore.edit { it[KEY_MASK_STYLE] = style.name } }
     }
 
     suspend fun saveApiKey(value: String) {
-        secrets.saveApiKey(value)
+        runCatching { secrets.saveApiKey(value) }
         touchSecretVersion()
     }
 
-    fun apiKey(): String = secrets.apiKey()
+    fun apiKey(): String = runCatching { secrets.apiKey() }.getOrDefault("")
 
     suspend fun clearApiKey() {
-        secrets.clear()
+        runCatching { secrets.clear() }
         touchSecretVersion()
     }
 
     /** DataStore cannot see SharedPreferences, so a key change nudges the flow to re-emit. */
     private suspend fun touchSecretVersion() {
-        context.settingsDataStore.edit { preferences ->
-            preferences[KEY_SECRET_VERSION] = System.currentTimeMillis().toString()
+        runCatching {
+            context.settingsDataStore.edit { preferences ->
+                preferences[KEY_SECRET_VERSION] = System.currentTimeMillis().toString()
+            }
         }
     }
 
