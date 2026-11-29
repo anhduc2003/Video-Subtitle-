@@ -138,6 +138,28 @@ Three things about the order above, all of them deliberate:
 `dimBackground(0.20)`. On our 576×1024 sample neither the cap nor the resize fires (the crop is narrower
 than 960), so it costs one mask pass and one copy per recognised crop.
 
+### Where it pays, measured on the product video
+
+576×1024, 30 fps, 11 m 07 s, 2670 frames at 4 fps, 523 detector cues. Desktop JVM.
+
+| crop | path | recognition calls saved |
+|---|---|---|
+| caption-tight box | frame-driven | **40.4 %** |
+| band `0,0.68,1,0.17`, 1 px slack | frame-driven | **7.4 %** (18 % with 3 px) |
+| band / caption-tall | per-cue (what the app ships) | 3.6 % / 5.4 % |
+
+The gate is only as good as its crop, and the band row explains why. Inside one cue, consecutive *band*
+masks sit 0.29–0.48 apart — well above the 0.10 threshold — because only 52–56 % of the active mask falls
+inside the caption's own box; the rest is scene. The yellow window (hue 15..40, `s > 40`, `v > 130`) is a
+skin-tone and warm-light window as much as a subtitle window, so a torso lit behind the captions enters the
+mask and churns every frame. Compression is not the cause: the same window scores 9.0 % on lossless PNG and
+9.2 % on JPEG quality 3.
+
+So: crop tight around the caption before gating — that is what `frame.cropTo(box)` in the sample above
+means, and it is the difference between 40 % and 7 %. On the per-cue path the app ships today, the gate
+removes about 5 % of the calls, which is not worth the wiring on its own; the blank guard is the part that
+earns its place there.
+
 ### Measuring it on a video
 
 ```bash
