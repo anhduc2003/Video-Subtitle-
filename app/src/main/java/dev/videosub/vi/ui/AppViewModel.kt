@@ -195,6 +195,7 @@ class AppViewModel(private val container: AppContainer) : ViewModel(), Processin
                         provider = provider,
                         maskStyle = current.maskStyle,
                         script = review.script,
+                        cueProgress = ::onCueProgress,
                     ),
                 ) { progress ->
                     val state = _screen.value
